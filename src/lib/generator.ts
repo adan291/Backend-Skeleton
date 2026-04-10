@@ -327,14 +327,18 @@ ${dependenciesXml}
         userEntityPackage = `${basePackage}.model`;
       }
 
-      zip.file(`${basePackagePath}/config/ApplicationConfig.java`, `package ${basePackage}.config;\n\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.authentication.AuthenticationManager;\nimport org.springframework.security.authentication.AuthenticationProvider;\nimport org.springframework.security.authentication.dao.DaoAuthenticationProvider;\nimport org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;\nimport org.springframework.security.core.userdetails.UserDetailsService;\nimport org.springframework.security.core.userdetails.UsernameNotFoundException;\nimport org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport lombok.RequiredArgsConstructor;\nimport ${userRepoPackage}.UserRepository;\n\n@Configuration\n@RequiredArgsConstructor\npublic class ApplicationConfig {\n\n    private final UserRepository userRepository;\n\n    @Bean\n    public UserDetailsService userDetailsService() {\n        return username -> userRepository.findByUsername(username)\n                .map(user -> org.springframework.security.core.userdetails.User.builder()\n                        .username(user.getUsername())\n                        .password(user.getPassword())\n                        .roles(user.getRole())\n                        .build())\n                .orElseThrow(() -> new UsernameNotFoundException("User not found"));\n    }\n\n    @Bean\n    public AuthenticationProvider authenticationProvider() {\n        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();\n        authProvider.setUserDetailsService(userDetailsService());\n        authProvider.setPasswordEncoder(passwordEncoder());\n        return authProvider;\n    }\n\n    @Bean\n    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {\n        return config.getAuthenticationManager();\n    }\n\n    @Bean\n    public PasswordEncoder passwordEncoder() {\n        return new BCryptPasswordEncoder();\n    }\n}\n`);
+      zip.file(`${basePackagePath}/config/ApplicationConfig.java`, `package ${basePackage}.config;\n\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.authentication.AuthenticationManager;\nimport org.springframework.security.authentication.AuthenticationProvider;\nimport org.springframework.security.authentication.dao.DaoAuthenticationProvider;\nimport org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;\nimport org.springframework.security.core.userdetails.UserDetailsService;\nimport org.springframework.security.core.userdetails.UsernameNotFoundException;\nimport org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport lombok.RequiredArgsConstructor;\nimport ${userRepoPackage}.UserRepository;\n\n@Configuration\n@RequiredArgsConstructor\npublic class ApplicationConfig {\n\n    private final UserRepository userRepository;\n\n    @Bean\n    public UserDetailsService userDetailsService() {\n        return username -> userRepository.findByUsername(username)\n                .map(user -> org.springframework.security.core.userdetails.User.builder()\n                        .username(user.getUsername())\n                        .password(user.getPassword())\n                        .roles(String.valueOf(user.getRole()))\n                        .build())\n                .orElseThrow(() -> new UsernameNotFoundException("User not found"));\n    }\n\n    @Bean\n    public AuthenticationProvider authenticationProvider() {\n        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();\n        authProvider.setUserDetailsService(userDetailsService());\n        authProvider.setPasswordEncoder(passwordEncoder());\n        return authProvider;\n    }\n\n    @Bean\n    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {\n        return config.getAuthenticationManager();\n    }\n\n    @Bean\n    public PasswordEncoder passwordEncoder() {\n        return new BCryptPasswordEncoder();\n    }\n}\n`);
 
       // Auth Controller and DTOs
       zip.file(`${basePackagePath}/security/AuthRequest.java`, `package ${basePackage}.security;\n\nimport lombok.Data;\n\n@Data\npublic class AuthRequest {\n    private String username;\n    private String password;\n}\n`);
       zip.file(`${basePackagePath}/security/RegisterRequest.java`, `package ${basePackage}.security;\n\nimport lombok.Data;\n\n@Data\npublic class RegisterRequest {\n    private String username;\n    private String email;\n    private String password;\n}\n`);
       zip.file(`${basePackagePath}/security/AuthResponse.java`, `package ${basePackage}.security;\n\nimport lombok.AllArgsConstructor;\nimport lombok.Data;\n\n@Data\n@AllArgsConstructor\npublic class AuthResponse {\n    private String token;\n}\n`);
 
-      zip.file(`${basePackagePath}/security/AuthController.java`, `package ${basePackage}.security;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport lombok.RequiredArgsConstructor;\nimport org.springframework.security.authentication.AuthenticationManager;\nimport org.springframework.security.authentication.UsernamePasswordAuthenticationToken;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport ${userEntityPackage}.User;\nimport ${userRepoPackage}.UserRepository;\n\n@RestController\n@RequestMapping("/api/v1/auth")\n@RequiredArgsConstructor\npublic class AuthController {\n\n    private final AuthenticationManager authenticationManager;\n    private final JwtService jwtService;\n    private final UserRepository userRepository;\n    private final PasswordEncoder passwordEncoder;\n\n    @PostMapping("/login")\n    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {\n        authenticationManager.authenticate(\n                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())\n        );\n        var user = userRepository.findByUsername(request.getUsername()).orElseThrow();\n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(user.getRole())\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n\n    @PostMapping("/register")\n    public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {\n        var user = new User();\n        user.setUsername(request.getUsername());\n        user.setEmail(request.getEmail());\n        user.setPassword(passwordEncoder.encode(request.getPassword()));\n        user.setRole("USER");\n        userRepository.save(user);\n        \n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(user.getRole())\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n}\n`);
+      let userEntity = config.entities.find(e => e.name === 'User');
+      let isRoleEnum = userEntity?.fields.some(f => f.name === 'role' && f.type === 'Role');
+      let setRoleCode = isRoleEnum ? `user.setRole(${userEntityPackage}.Role.USER);` : `user.setRole("USER");`;
+
+      zip.file(`${basePackagePath}/security/AuthController.java`, `package ${basePackage}.security;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport lombok.RequiredArgsConstructor;\nimport org.springframework.security.authentication.AuthenticationManager;\nimport org.springframework.security.authentication.UsernamePasswordAuthenticationToken;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport ${userEntityPackage}.User;\nimport ${userRepoPackage}.UserRepository;\n\n@RestController\n@RequestMapping("/api/v1/auth")\n@RequiredArgsConstructor\npublic class AuthController {\n\n    private final AuthenticationManager authenticationManager;\n    private final JwtService jwtService;\n    private final UserRepository userRepository;\n    private final PasswordEncoder passwordEncoder;\n\n    @PostMapping("/login")\n    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {\n        authenticationManager.authenticate(\n                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())\n        );\n        var user = userRepository.findByUsername(request.getUsername()).orElseThrow();\n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(String.valueOf(user.getRole()))\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n\n    @PostMapping("/register")\n    public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {\n        var user = new User();\n        user.setUsername(request.getUsername());\n        user.setEmail(request.getEmail());\n        user.setPassword(passwordEncoder.encode(request.getPassword()));\n        ${setRoleCode}\n        userRepository.save(user);\n        \n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(String.valueOf(user.getRole()))\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n}\n`);
     } else {
       let secCode = `package ${basePackage}.config;\n\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;\nimport org.springframework.security.web.SecurityFilterChain;\n\n@Configuration\n@EnableWebSecurity\npublic class SecurityConfig {\n\n    @Bean\n    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {\n`;
       if (config.features.security === 'oauth2') {
@@ -446,7 +450,12 @@ ${dependenciesXml}
         let col = `@Column(name = "${f.name}"`;
         if (!f.nullable) {
           col += ', nullable = false';
-          fieldAnnos.push('@NotNull');
+          if (f.type === 'String') {
+            fieldAnnos.push('@NotBlank');
+            imports.push('import jakarta.validation.constraints.NotBlank;');
+          } else {
+            fieldAnnos.push('@NotNull');
+          }
         }
         if (f.unique) col += ', unique = true';
         if (f.length) {
@@ -455,8 +464,15 @@ ${dependenciesXml}
         }
         col += ')';
         fieldAnnos.push(col);
+
+        if (f.type === 'Role') {
+          fieldAnnos.push('@Enumerated(EnumType.STRING)');
+          imports.push('import jakarta.persistence.EnumType;');
+          imports.push('import jakarta.persistence.Enumerated;');
+        }
       }
-      return `    ${fieldAnnos.join('\n    ')}\n    private ${f.type} ${f.name};`;
+      let defaultAssignment = f.defaultValue ? ` = ${f.defaultValue}` : '';
+      return `    ${fieldAnnos.join('\n    ')}\n    private ${f.type} ${f.name}${defaultAssignment};`;
     }).join('\n\n');
 
     let relationImports = new Set<string>();
@@ -465,13 +481,15 @@ ${dependenciesXml}
         relationImports.add('import java.util.List;');
         relationImports.add('import lombok.ToString;');
         relationImports.add('import lombok.EqualsAndHashCode;');
-        return `    @OneToMany(mappedBy = "${e.name.toLowerCase()}")\n    @ToString.Exclude\n    @EqualsAndHashCode.Exclude\n    private List<${r.targetEntity}> ${r.targetEntity.toLowerCase()}s;`;
+        relationImports.add('import jakarta.persistence.CascadeType;');
+        return `    @OneToMany(mappedBy = "${e.name.toLowerCase()}", cascade = CascadeType.ALL, orphanRemoval = true)\n    @ToString.Exclude\n    @EqualsAndHashCode.Exclude\n    private List<${r.targetEntity}> ${r.targetEntity.toLowerCase()}s;`;
       } else if (r.type === 'ManyToOne') {
         relationImports.add('import jakarta.persistence.JoinColumn;');
         return `    @ManyToOne(fetch = FetchType.LAZY)\n    @JoinColumn(name = "${r.targetEntity.toLowerCase()}_id")\n    private ${r.targetEntity} ${r.targetEntity.toLowerCase()};`;
       } else if (r.type === 'OneToOne') {
         relationImports.add('import jakarta.persistence.JoinColumn;');
-        return `    @OneToOne(fetch = FetchType.LAZY)\n    @JoinColumn(name = "${r.targetEntity.toLowerCase()}_id")\n    private ${r.targetEntity} ${r.targetEntity.toLowerCase()};`;
+        relationImports.add('import jakarta.persistence.CascadeType;');
+        return `    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)\n    @JoinColumn(name = "${r.targetEntity.toLowerCase()}_id")\n    private ${r.targetEntity} ${r.targetEntity.toLowerCase()};`;
       } else if (r.type === 'ManyToMany') {
         relationImports.add('import java.util.List;');
         relationImports.add('import jakarta.persistence.JoinTable;');
@@ -497,6 +515,12 @@ ${dependenciesXml}
 
     let entityCode = `package ${entityPackage};\n\n${imports.join('\n')}\n\n${annotations.join('\n')}\npublic class ${e.name} {\n${fieldsCode}\n}\n`;
     zip.file(entityPath, entityCode);
+
+    if (e.fields.some(f => f.type === 'Role')) {
+      let roleCode = `package ${entityPackage};\n\npublic enum Role {\n    USER, ADMIN, MODERATOR\n}\n`;
+      let rolePath = entityPath.replace(`${e.name}.java`, 'Role.java');
+      zip.file(rolePath, roleCode);
+    }
 
     // DTOs
     let dtoFieldsCode = e.fields.filter(f => f.name !== 'id').map(f => {
@@ -547,7 +571,9 @@ ${dependenciesXml}
     zip.file(mapperPath, mapperCode);
 
     // Repository
-    let repoExtends = `JpaRepository<${e.name}, Long>`;
+    let idField = e.fields.find(f => f.name === 'id');
+    let idType = idField ? idField.type : 'Long';
+    let repoExtends = `JpaRepository<${e.name}, ${idType}>`;
     if (config.features.dynamicFilters) {
       repoExtends += `, JpaSpecificationExecutor<${e.name}>`;
     }
@@ -599,6 +625,21 @@ ${dependenciesXml}
       zip.file(testControllerITPath, testControllerITCode);
     }
   });
+
+  // Add CI/CD, Docker, and formatting files
+  zip.file('Dockerfile', `FROM maven:3.9-eclipse-temurin-17 AS build\nWORKDIR /app\nCOPY pom.xml .\nCOPY src ./src\nRUN mvn clean package -DskipTests\n\nFROM eclipse-temurin:17-jre-alpine\nWORKDIR /app\nCOPY --from=build /app/target/*.jar app.jar\nEXPOSE 8080\nENTRYPOINT ["java", "-jar", "app.jar"]\n`);
+  
+  zip.file('.dockerignore', `target/\n!.mvn/wrapper/maven-wrapper.jar\n!target/*.jar\n*.class\n*.log\n.idea/\n.vscode/\n*.iml\nnode_modules/\ndist/\nbuild/\n`);
+  
+  zip.file('.github/workflows/ci.yml', `name: Java CI with Maven\n\non:\n  push:\n    branches: [ "main" ]\n  pull_request:\n    branches: [ "main" ]\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n    - uses: actions/checkout@v3\n    - name: Set up JDK 17\n      uses: actions/setup-java@v3\n      with:\n        java-version: '17'\n        distribution: 'temurin'\n        cache: maven\n    - name: Build with Maven\n      run: mvn -B package --file pom.xml\n`);
+  
+  zip.file('README.md', `# ${config.project.name}\n\nThis is a Spring Boot application generated with the Spring Boot Wizard.\n\n## Prerequisites\n- Java 17 or higher\n- Maven 3.8+\n- Docker (optional)\n- Node.js (optional, for frontend linting/formatting)\n\n## Setup and Run\n1. Build the project:\n   \`\`\`bash\n   mvn clean install\n   \`\`\`\n2. Run the application:\n   \`\`\`bash\n   mvn spring-boot:run\n   \`\`\`\n\n## Docker\nTo build and run using Docker:\n\`\`\`bash\ndocker build -t ${config.project.artifactId} .\ndocker run -p 8080:8080 ${config.project.artifactId}\n\`\`\`\n\n## Code Quality\nThis project includes ESLint and Prettier configurations for any frontend or Node.js scripts.\n\`\`\`bash\nnpm install\nnpm run lint\nnpm run format\n\`\`\`\n`);
+  
+  zip.file('package.json', `{\n  "name": "${config.project.artifactId}-frontend-tools",\n  "version": "1.0.0",\n  "description": "Linting and formatting tools for the project",\n  "scripts": {\n    "lint": "eslint . --ext .js,.jsx,.ts,.tsx",\n    "format": "prettier --write \\"**/*.{js,jsx,ts,tsx,json,css,md}\\""\n  },\n  "devDependencies": {\n    "eslint": "^8.56.0",\n    "prettier": "^3.2.4"\n  }\n}\n`);
+  
+  zip.file('.eslintrc.cjs', `module.exports = {\n  root: true,\n  env: { browser: true, es2020: true, node: true },\n  extends: [\n    'eslint:recommended'\n  ],\n  parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },\n  rules: {\n  },\n}\n`);
+  
+  zip.file('.prettierrc.json', `{\n  "semi": true,\n  "trailingComma": "es5",\n  "singleQuote": true,\n  "printWidth": 100,\n  "tabWidth": 2\n}\n`);
 
   return await zip.generateAsync({ type: 'blob' });
 }

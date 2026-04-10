@@ -40,6 +40,7 @@ export type Field = {
   nullable: boolean;
   unique: boolean;
   length: number | null;
+  defaultValue?: string;
 };
 
 export type Relation = {
@@ -73,7 +74,7 @@ export const defaultProjectConfig: ProjectConfig = {
         { id: '1f2', name: 'username', type: 'String', nullable: false, unique: true, length: 50 },
         { id: '1f3', name: 'email', type: 'String', nullable: false, unique: true, length: 255 },
         { id: '1f4', name: 'password', type: 'String', nullable: false, unique: false, length: 255 },
-        { id: '1f5', name: 'role', type: 'String', nullable: false, unique: false, length: 50 }
+        { id: '1f5', name: 'role', type: 'Role', nullable: false, unique: false, length: null, defaultValue: 'Role.USER' }
       ],
       relations: [
         { id: '1r1', type: 'OneToMany', targetEntity: 'Post' }

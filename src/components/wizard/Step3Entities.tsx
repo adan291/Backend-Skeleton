@@ -155,13 +155,29 @@ export function Step3Entities({ config, updateConfig }: Props) {
                               { value: 'LocalDate', label: 'LocalDate' },
                               { value: 'LocalDateTime', label: 'LocalDateTime' },
                               { value: 'BigDecimal', label: 'BigDecimal' },
-                              { value: 'UUID', label: 'UUID' }
+                              { value: 'UUID', label: 'UUID' },
+                              { value: 'Role', label: 'Role (Enum)' }
                             ]}
                           />
-                          <div className="flex items-center gap-3 px-2">
+                          <div className="flex items-center gap-2">
                             <Checkbox id={`null-${field.id}`} label="Nullable" checked={field.nullable} onChange={e => updateField(entity.id, field.id, 'nullable', e.target.checked)} />
                             <Checkbox id={`uniq-${field.id}`} label="Unique" checked={field.unique} onChange={e => updateField(entity.id, field.id, 'unique', e.target.checked)} />
                           </div>
+                          {field.type === 'String' && (
+                            <Input 
+                              type="number" 
+                              value={field.length || ''} 
+                              onChange={e => updateField(entity.id, field.id, 'length', e.target.value ? parseInt(e.target.value) : null)} 
+                              className="h-8 w-20" 
+                              placeholder="Len" 
+                            />
+                          )}
+                          <Input 
+                            value={field.defaultValue || ''} 
+                            onChange={e => updateField(entity.id, field.id, 'defaultValue', e.target.value)} 
+                            className="h-8 w-32" 
+                            placeholder="Default (e.g. 'USER')" 
+                          />
                           <Button variant="danger" className="p-1.5 h-8 w-8 ml-auto flex items-center justify-center" onClick={() => removeField(entity.id, field.id)}>
                             <Trash2 className="w-4 h-4" />
                           </Button>
