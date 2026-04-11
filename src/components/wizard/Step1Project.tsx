@@ -45,6 +45,12 @@ export function Step1Project({ config, updateConfig }: Props) {
           onChange={e => handleChange('name', e.target.value)} 
           placeholder="e.g. my-awesome-api"
         />
+        <Input 
+          label="Project Description" 
+          value={config.project.description || ''} 
+          onChange={e => handleChange('description', e.target.value)} 
+          placeholder="e.g. A Spring Boot application"
+        />
         <div className="grid grid-cols-2 gap-4">
           <Input 
             label="Group ID" 

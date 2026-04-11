@@ -1,6 +1,7 @@
 export type ProjectConfig = {
   project: {
     name: string;
+    description: string;
     groupId: string;
     artifactId: string;
     springBootVersion: string;
@@ -27,6 +28,7 @@ export type ProjectConfig = {
 export type Entity = {
   id: string;
   name: string;
+  description: string;
   fields: Field[];
   relations: Relation[];
   auditFields: boolean;
@@ -36,11 +38,16 @@ export type Entity = {
 export type Field = {
   id: string;
   name: string;
+  description: string;
   type: string;
   nullable: boolean;
   unique: boolean;
   length: number | null;
+  minLength: number | null;
+  maxLength: number | null;
+  notEmpty: boolean;
   defaultValue?: string;
+  customEnumValues?: string; // Comma-separated list of enum values
 };
 
 export type Relation = {
@@ -52,6 +59,7 @@ export type Relation = {
 export const defaultProjectConfig: ProjectConfig = {
   project: {
     name: 'demo',
+    description: 'A Spring Boot application',
     groupId: 'com.example',
     artifactId: 'demo',
     springBootVersion: '3.2.0',
@@ -67,14 +75,15 @@ export const defaultProjectConfig: ProjectConfig = {
     {
       id: '1',
       name: 'User',
+      description: 'User entity representing an account',
       auditFields: true,
       softDelete: true,
       fields: [
-        { id: '1f1', name: 'id', type: 'Long', nullable: false, unique: true, length: null },
-        { id: '1f2', name: 'username', type: 'String', nullable: false, unique: true, length: 50 },
-        { id: '1f3', name: 'email', type: 'String', nullable: false, unique: true, length: 255 },
-        { id: '1f4', name: 'password', type: 'String', nullable: false, unique: false, length: 255 },
-        { id: '1f5', name: 'role', type: 'Role', nullable: false, unique: false, length: null, defaultValue: 'Role.USER' }
+        { id: '1f1', name: 'id', description: 'Primary key', type: 'Long', nullable: false, unique: true, length: null, minLength: null, maxLength: null, notEmpty: false },
+        { id: '1f2', name: 'username', description: 'Unique username', type: 'String', nullable: false, unique: true, length: 50, minLength: 3, maxLength: 50, notEmpty: true },
+        { id: '1f3', name: 'email', description: 'User email address', type: 'String', nullable: false, unique: true, length: 255, minLength: null, maxLength: 255, notEmpty: true },
+        { id: '1f4', name: 'password', description: 'Hashed password', type: 'String', nullable: false, unique: false, length: 255, minLength: null, maxLength: 255, notEmpty: true },
+        { id: '1f5', name: 'role', description: 'User role', type: 'Enum', nullable: false, unique: false, length: null, minLength: null, maxLength: null, notEmpty: false, defaultValue: 'Role.USER', customEnumValues: 'USER,ADMIN,MODERATOR' }
       ],
       relations: [
         { id: '1r1', type: 'OneToMany', targetEntity: 'Post' }
@@ -83,12 +92,13 @@ export const defaultProjectConfig: ProjectConfig = {
     {
       id: '2',
       name: 'Post',
+      description: 'Blog post entity',
       auditFields: true,
       softDelete: false,
       fields: [
-        { id: '2f1', name: 'id', type: 'Long', nullable: false, unique: true, length: null },
-        { id: '2f2', name: 'title', type: 'String', nullable: false, unique: false, length: 150 },
-        { id: '2f3', name: 'content', type: 'String', nullable: false, unique: false, length: 5000 }
+        { id: '2f1', name: 'id', description: 'Primary key', type: 'Long', nullable: false, unique: true, length: null, minLength: null, maxLength: null, notEmpty: false },
+        { id: '2f2', name: 'title', description: 'Post title', type: 'String', nullable: false, unique: false, length: 150, minLength: 5, maxLength: 150, notEmpty: true },
+        { id: '2f3', name: 'content', description: 'Post content', type: 'String', nullable: false, unique: false, length: 5000, minLength: null, maxLength: 5000, notEmpty: true }
       ],
       relations: [
         { id: '2r1', type: 'ManyToOne', targetEntity: 'User' }

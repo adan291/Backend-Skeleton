@@ -19,7 +19,8 @@ export function Step3Entities({ config, updateConfig }: Props) {
     const newEntity: Entity = {
       id: Date.now().toString(),
       name: 'NewEntity',
-      fields: [{ id: Date.now().toString() + 'f', name: 'id', type: 'Long', nullable: false, unique: true, length: null }],
+      description: '',
+      fields: [{ id: Date.now().toString() + 'f', name: 'id', description: 'Primary key', type: 'Long', nullable: false, unique: true, length: null, minLength: null, maxLength: null, notEmpty: false }],
       relations: [],
       auditFields: true,
       softDelete: false
@@ -42,7 +43,7 @@ export function Step3Entities({ config, updateConfig }: Props) {
   const addField = (entityId: string) => {
     updateEntity(entityId, e => ({
       ...e,
-      fields: [...e.fields, { id: Date.now().toString(), name: 'newField', type: 'String', nullable: true, unique: false, length: 255 }]
+      fields: [...e.fields, { id: Date.now().toString(), name: 'newField', description: '', type: 'String', nullable: true, unique: false, length: 255, minLength: null, maxLength: null, notEmpty: false }]
     }));
   };
 
@@ -111,6 +112,13 @@ export function Step3Entities({ config, updateConfig }: Props) {
                     placeholder="EntityName"
                     onClick={e => e.stopPropagation()}
                   />
+                  <Input 
+                    value={entity.description || ''} 
+                    onChange={e => updateEntity(entity.id, ent => ({ ...ent, description: e.target.value }))}
+                    className="h-8 w-64"
+                    placeholder="Entity Description"
+                    onClick={e => e.stopPropagation()}
+                  />
                   <Button variant="danger" className="p-1.5 h-8 w-8 flex items-center justify-center" onClick={(e) => { e.stopPropagation(); removeEntity(entity.id); }}>
                     <Trash2 className="w-4 h-4" />
                   </Button>
@@ -141,46 +149,75 @@ export function Step3Entities({ config, updateConfig }: Props) {
                     </div>
                     <div className="space-y-2">
                       {entity.fields.map(field => (
-                        <div key={field.id} className="flex items-center gap-3 bg-gray-50 p-2 rounded-md border border-gray-200">
-                          <Input value={field.name} onChange={e => updateField(entity.id, field.id, 'name', e.target.value)} className="h-8" placeholder="name" />
-                          <Select 
-                            value={field.type} 
-                            onChange={e => updateField(entity.id, field.id, 'type', e.target.value)}
-                            className="h-8 w-32"
-                            options={[
-                              { value: 'String', label: 'String' },
-                              { value: 'Long', label: 'Long' },
-                              { value: 'Integer', label: 'Integer' },
-                              { value: 'Boolean', label: 'Boolean' },
-                              { value: 'LocalDate', label: 'LocalDate' },
-                              { value: 'LocalDateTime', label: 'LocalDateTime' },
-                              { value: 'BigDecimal', label: 'BigDecimal' },
-                              { value: 'UUID', label: 'UUID' },
-                              { value: 'Role', label: 'Role (Enum)' }
-                            ]}
-                          />
-                          <div className="flex items-center gap-2">
-                            <Checkbox id={`null-${field.id}`} label="Nullable" checked={field.nullable} onChange={e => updateField(entity.id, field.id, 'nullable', e.target.checked)} />
-                            <Checkbox id={`uniq-${field.id}`} label="Unique" checked={field.unique} onChange={e => updateField(entity.id, field.id, 'unique', e.target.checked)} />
-                          </div>
-                          {field.type === 'String' && (
-                            <Input 
-                              type="number" 
-                              value={field.length || ''} 
-                              onChange={e => updateField(entity.id, field.id, 'length', e.target.value ? parseInt(e.target.value) : null)} 
-                              className="h-8 w-20" 
-                              placeholder="Len" 
+                        <div key={field.id} className="flex flex-col gap-2 bg-gray-50 p-3 rounded-md border border-gray-200">
+                          <div className="flex items-center gap-3">
+                            <Input value={field.name} onChange={e => updateField(entity.id, field.id, 'name', e.target.value)} className="h-8 w-32" placeholder="name" />
+                            <Select 
+                              value={field.type} 
+                              onChange={e => updateField(entity.id, field.id, 'type', e.target.value)}
+                              className="h-8 w-32"
+                              options={[
+                                { value: 'String', label: 'String' },
+                                { value: 'Long', label: 'Long' },
+                                { value: 'Integer', label: 'Integer' },
+                                { value: 'Boolean', label: 'Boolean' },
+                                { value: 'LocalDate', label: 'LocalDate' },
+                                { value: 'LocalDateTime', label: 'LocalDateTime' },
+                                { value: 'BigDecimal', label: 'BigDecimal' },
+                                { value: 'UUID', label: 'UUID' },
+                                { value: 'Enum', label: 'Enum' }
+                              ]}
                             />
-                          )}
-                          <Input 
-                            value={field.defaultValue || ''} 
-                            onChange={e => updateField(entity.id, field.id, 'defaultValue', e.target.value)} 
-                            className="h-8 w-32" 
-                            placeholder="Default (e.g. 'USER')" 
-                          />
-                          <Button variant="danger" className="p-1.5 h-8 w-8 ml-auto flex items-center justify-center" onClick={() => removeField(entity.id, field.id)}>
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                            <div className="flex items-center gap-2">
+                              <Checkbox id={`null-${field.id}`} label="Nullable" checked={field.nullable} onChange={e => updateField(entity.id, field.id, 'nullable', e.target.checked)} />
+                              <Checkbox id={`uniq-${field.id}`} label="Unique" checked={field.unique} onChange={e => updateField(entity.id, field.id, 'unique', e.target.checked)} />
+                            </div>
+                            <Input 
+                              value={field.defaultValue || ''} 
+                              onChange={e => updateField(entity.id, field.id, 'defaultValue', e.target.value)} 
+                              className="h-8 w-32" 
+                              placeholder="Default Value" 
+                            />
+                            <Button variant="danger" className="p-1.5 h-8 w-8 ml-auto flex items-center justify-center" onClick={() => removeField(entity.id, field.id)}>
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                          
+                          <div className="flex items-center gap-3">
+                            <Input 
+                              value={field.description || ''} 
+                              onChange={e => updateField(entity.id, field.id, 'description', e.target.value)} 
+                              className="h-8 flex-1" 
+                              placeholder="Field Description" 
+                            />
+                            {field.type === 'String' && (
+                              <>
+                                <Input 
+                                  type="number" 
+                                  value={field.minLength || ''} 
+                                  onChange={e => updateField(entity.id, field.id, 'minLength', e.target.value ? parseInt(e.target.value) : null)} 
+                                  className="h-8 w-24" 
+                                  placeholder="Min Len" 
+                                />
+                                <Input 
+                                  type="number" 
+                                  value={field.maxLength || ''} 
+                                  onChange={e => updateField(entity.id, field.id, 'maxLength', e.target.value ? parseInt(e.target.value) : null)} 
+                                  className="h-8 w-24" 
+                                  placeholder="Max Len" 
+                                />
+                                <Checkbox id={`notempty-${field.id}`} label="Not Empty" checked={field.notEmpty} onChange={e => updateField(entity.id, field.id, 'notEmpty', e.target.checked)} />
+                              </>
+                            )}
+                            {field.type === 'Enum' && (
+                              <Input 
+                                value={field.customEnumValues || ''} 
+                                onChange={e => updateField(entity.id, field.id, 'customEnumValues', e.target.value)} 
+                                className="h-8 w-64" 
+                                placeholder="Values (e.g. USER,ADMIN)" 
+                              />
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>

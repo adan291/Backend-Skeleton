@@ -335,8 +335,8 @@ ${dependenciesXml}
       zip.file(`${basePackagePath}/security/AuthResponse.java`, `package ${basePackage}.security;\n\nimport lombok.AllArgsConstructor;\nimport lombok.Data;\n\n@Data\n@AllArgsConstructor\npublic class AuthResponse {\n    private String token;\n}\n`);
 
       let userEntity = config.entities.find(e => e.name === 'User');
-      let isRoleEnum = userEntity?.fields.some(f => f.name === 'role' && f.type === 'Role');
-      let setRoleCode = isRoleEnum ? `user.setRole(${userEntityPackage}.Role.USER);` : `user.setRole("USER");`;
+      let roleField = userEntity?.fields.find(f => f.name === 'role' && f.type === 'Enum');
+      let setRoleCode = roleField ? `user.setRole(${userEntityPackage}.Role.USER);` : `user.setRole("USER");`;
 
       zip.file(`${basePackagePath}/security/AuthController.java`, `package ${basePackage}.security;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport lombok.RequiredArgsConstructor;\nimport org.springframework.security.authentication.AuthenticationManager;\nimport org.springframework.security.authentication.UsernamePasswordAuthenticationToken;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport ${userEntityPackage}.User;\nimport ${userRepoPackage}.UserRepository;\n\n@RestController\n@RequestMapping("/api/v1/auth")\n@RequiredArgsConstructor\npublic class AuthController {\n\n    private final AuthenticationManager authenticationManager;\n    private final JwtService jwtService;\n    private final UserRepository userRepository;\n    private final PasswordEncoder passwordEncoder;\n\n    @PostMapping("/login")\n    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {\n        authenticationManager.authenticate(\n                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())\n        );\n        var user = userRepository.findByUsername(request.getUsername()).orElseThrow();\n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(String.valueOf(user.getRole()))\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n\n    @PostMapping("/register")\n    public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {\n        var user = new User();\n        user.setUsername(request.getUsername());\n        user.setEmail(request.getEmail());\n        user.setPassword(passwordEncoder.encode(request.getPassword()));\n        ${setRoleCode}\n        userRepository.save(user);\n        \n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(String.valueOf(user.getRole()))\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n}\n`);
     } else {
@@ -445,14 +445,20 @@ ${dependenciesXml}
 
     let fieldsCode = e.fields.map(f => {
       let fieldAnnos = [];
+      let javadoc = f.description ? `    /**\n     * ${f.description}\n     */\n` : '';
       if (f.name === 'id') fieldAnnos.push('@Id\n    @GeneratedValue(strategy = GenerationType.IDENTITY)');
       else {
         let col = `@Column(name = "${f.name}"`;
         if (!f.nullable) {
           col += ', nullable = false';
           if (f.type === 'String') {
-            fieldAnnos.push('@NotBlank');
-            imports.push('import jakarta.validation.constraints.NotBlank;');
+            if (f.notEmpty) {
+              fieldAnnos.push('@NotEmpty');
+              imports.push('import jakarta.validation.constraints.NotEmpty;');
+            } else {
+              fieldAnnos.push('@NotBlank');
+              imports.push('import jakarta.validation.constraints.NotBlank;');
+            }
           } else {
             fieldAnnos.push('@NotNull');
           }
@@ -460,19 +466,25 @@ ${dependenciesXml}
         if (f.unique) col += ', unique = true';
         if (f.length) {
           col += `, length = ${f.length}`;
-          if (f.type === 'String') fieldAnnos.push(`@Size(max = ${f.length})`);
         }
         col += ')';
         fieldAnnos.push(col);
 
-        if (f.type === 'Role') {
+        if (f.type === 'String' && (f.minLength || f.maxLength || f.length)) {
+          let min = f.minLength || 0;
+          let max = f.maxLength || f.length || 255;
+          fieldAnnos.push(`@Size(min = ${min}, max = ${max})`);
+        }
+
+        if (f.type === 'Enum') {
           fieldAnnos.push('@Enumerated(EnumType.STRING)');
           imports.push('import jakarta.persistence.EnumType;');
           imports.push('import jakarta.persistence.Enumerated;');
         }
       }
       let defaultAssignment = f.defaultValue ? ` = ${f.defaultValue}` : '';
-      return `    ${fieldAnnos.join('\n    ')}\n    private ${f.type} ${f.name}${defaultAssignment};`;
+      let typeName = f.type === 'Enum' ? f.name.charAt(0).toUpperCase() + f.name.slice(1) : f.type;
+      return `${javadoc}    ${fieldAnnos.join('\n    ')}\n    private ${typeName} ${f.name}${defaultAssignment};`;
     }).join('\n\n');
 
     let relationImports = new Set<string>();
@@ -513,21 +525,31 @@ ${dependenciesXml}
       fieldsCode += `\n\n${relationsCode}`;
     }
 
-    let entityCode = `package ${entityPackage};\n\n${imports.join('\n')}\n\n${annotations.join('\n')}\npublic class ${e.name} {\n${fieldsCode}\n}\n`;
+    let entityJavadoc = e.description ? `/**\n * ${e.description}\n */\n` : '';
+    let entityCode = `package ${entityPackage};\n\n${imports.join('\n')}\n\n${entityJavadoc}${annotations.join('\n')}\npublic class ${e.name} {\n${fieldsCode}\n}\n`;
     zip.file(entityPath, entityCode);
 
-    if (e.fields.some(f => f.type === 'Role')) {
-      let roleCode = `package ${entityPackage};\n\npublic enum Role {\n    USER, ADMIN, MODERATOR\n}\n`;
-      let rolePath = entityPath.replace(`${e.name}.java`, 'Role.java');
-      zip.file(rolePath, roleCode);
-    }
+    e.fields.filter(f => f.type === 'Enum').forEach(f => {
+      let enumName = f.name.charAt(0).toUpperCase() + f.name.slice(1);
+      let enumValues = f.customEnumValues ? f.customEnumValues.split(',').map(v => v.trim()).join(', ') : 'VALUE1, VALUE2';
+      let enumCode = `package ${entityPackage};\n\npublic enum ${enumName} {\n    ${enumValues}\n}\n`;
+      let enumPath = entityPath.replace(`${e.name}.java`, `${enumName}.java`);
+      zip.file(enumPath, enumCode);
+    });
 
     // DTOs
     let dtoFieldsCode = e.fields.filter(f => f.name !== 'id').map(f => {
       let fieldAnnos = [];
+      let javadoc = f.description ? `    /**\n     * ${f.description}\n     */\n` : '';
       if (!f.nullable) fieldAnnos.push('@NotNull');
-      if (f.type === 'String' && f.length) fieldAnnos.push(`@Size(max = ${f.length})`);
-      return `    ${fieldAnnos.join('\n    ')}\n    private ${f.type} ${f.name};`;
+      if (f.type === 'String' && (f.minLength || f.maxLength || f.length)) {
+        let min = f.minLength || 0;
+        let max = f.maxLength || f.length || 255;
+        fieldAnnos.push(`@Size(min = ${min}, max = ${max})`);
+      }
+      if (f.type === 'String' && f.notEmpty) fieldAnnos.push('@NotEmpty');
+      let typeName = f.type === 'Enum' ? f.name.charAt(0).toUpperCase() + f.name.slice(1) : f.type;
+      return `${javadoc}    ${fieldAnnos.join('\n    ')}\n    private ${typeName} ${f.name};`;
     }).join('\n\n');
 
     let dtoReqRelationCode = e.relations
@@ -543,7 +565,10 @@ ${dependenciesXml}
 
     let dtoResFieldsCode = e.fields
       .filter(f => !['password', 'secret', 'token'].includes(f.name.toLowerCase()))
-      .map(f => `    private ${f.type} ${f.name};`)
+      .map(f => {
+        let typeName = f.type === 'Enum' ? f.name.charAt(0).toUpperCase() + f.name.slice(1) : f.type;
+        return `    private ${typeName} ${f.name};`;
+      })
       .join('\n');
       
     let dtoResRelationCode = e.relations
