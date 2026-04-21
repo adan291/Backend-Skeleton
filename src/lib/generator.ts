@@ -1,43 +1,12 @@
 import JSZip from 'jszip';
 import { ProjectConfig } from '../types';
+import { generateInfrastructure } from './generators/infraGenerator';
+import { generateAiModule } from './generators/aiGenerator';
+import { generateSecurityModule } from './generators/securityGenerator';
 
 export function generateJson(config: ProjectConfig): string {
-  const output = {
-    project: {
-      name: config.project.name,
-      groupId: config.project.groupId,
-      artifactId: config.project.artifactId,
-      architecture: config.architecture.type,
-      packageOrganization: config.architecture.packageOrganization,
-      language: config.project.language,
-      dependencies: config.project.dependencies,
-      features: config.features,
-    },
-    entities: config.entities.map(e => ({
-      name: e.name,
-      auditFields: e.auditFields,
-      softDelete: e.softDelete,
-      fields: e.fields.map(f => ({
-        name: f.name,
-        type: f.type,
-        nullable: f.nullable,
-        unique: f.unique,
-        length: f.length,
-      })),
-      relations: e.relations.map(r => ({
-        type: r.type,
-        target: r.targetEntity,
-      })),
-    })),
-    layers: {
-      controller: config.entities.map(e => `${e.name}Controller`),
-      service: config.entities.map(e => `${e.name}Service`),
-      repository: config.entities.map(e => `${e.name}Repository`),
-      dto: config.entities.flatMap(e => [`${e.name}RequestDTO`, `${e.name}ResponseDTO`]),
-      mapper: config.entities.map(e => `${e.name}Mapper`),
-    }
-  };
-  return JSON.stringify(output, null, 2);
+  // We export exactly what we need to hydrate the project
+  return JSON.stringify(config, null, 2);
 }
 
 export function generateFolderTree(config: ProjectConfig): string {
@@ -59,6 +28,14 @@ export function generateFolderTree(config: ProjectConfig): string {
     tree += `│   │   └── persistence\n`;
     tree += `│   └── presentation\n`;
     tree += `│       └── controller\n`;
+    if (config.features.springAi) {
+      tree += `│   ├── ai\n`;
+      tree += `│   │   ├── core\n`;
+      tree += `│   │   ├── inference\n`;
+      tree += `│   │   ├── processing\n`;
+      tree += `│   │   ├── prompts\n`;
+      tree += `│   │   └── rag\n`;
+    }
   } else {
     // Monolithic
     if (config.architecture.packageOrganization === 'feature') {
@@ -80,11 +57,26 @@ export function generateFolderTree(config: ProjectConfig): string {
       tree += `│   ├── model\n`;
       tree += `│   ├── dto\n`;
       tree += `│   └── mapper\n`;
+      if (config.features.springAi) {
+        tree += `│   ├── ai\n`;
+        tree += `│   │   ├── core\n`;
+        tree += `│   │   ├── inference\n`;
+        tree += `│   │   ├── processing\n`;
+        tree += `│   │   ├── prompts\n`;
+        tree += `│   │   └── rag\n`;
+      }
     }
   }
   
   tree += `├── src/main/resources\n`;
   tree += `│   └── application.yml\n`;
+  if (config.features.dockerCompose) {
+    tree += `├── scripts\n`;
+    tree += `│   ├── setup_env.sh\n`;
+    tree += `│   ├── run_tests.sh\n`;
+    tree += `│   └── build_docker.sh\n`;
+    tree += `├── docker-compose.yml\n`;
+  }
   tree += `└── pom.xml\n`;
 
   return tree;
@@ -210,7 +202,74 @@ export async function generateZip(config: ProjectConfig): Promise<Blob> {
     </dependency>`;
   }
 
+  // Actuator for Observability
+  dependenciesXml += `
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+      <scope>runtime</scope>
+    </dependency>`;
+  
+  if (config.entities.some(e => e.auditFields)) {
+    dependenciesXml += `
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-envers</artifactId>
+    </dependency>`;
+  }
+
+  if (config.features.springAi) {
+    dependenciesXml += `
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-openai-spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-pgvector-store-spring-boot-starter</artifactId>
+    </dependency>`;
+  }
+
   // Add pom.xml
+  let dependencyManagement = '';
+  if (config.features.springAi) {
+    dependencyManagement = `
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-bom</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <repositories>
+    <repository>
+      <id>spring-snapshots</id>
+      <name>Spring Snapshots</name>
+      <url>https://repo.spring.io/snapshot</url>
+      <releases>
+        <enabled>false</enabled>
+      </releases>
+    </repository>
+    <repository>
+      <id>spring-milestones</id>
+      <name>Spring Milestones</name>
+      <url>https://repo.spring.io/milestone</url>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+  </repositories>`;
+  }
+
   zip.file('pom.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -218,18 +277,19 @@ export async function generateZip(config: ProjectConfig): Promise<Blob> {
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>${config.project.springBootVersion}</version>
+    <version>\${config.project.springBootVersion}</version>
     <relativePath/>
   </parent>
-  <groupId>${config.project.groupId}</groupId>
-  <artifactId>${config.project.artifactId}</artifactId>
+  <groupId>\${config.project.groupId}</groupId>
+  <artifactId>\${config.project.artifactId}</artifactId>
   <version>0.0.1-SNAPSHOT</version>
-  <name>${config.project.name}</name>
+  <name>\${config.project.name}</name>
   <properties>
     <java.version>17</java.version>
   </properties>
+\${dependencyManagement}
   <dependencies>
-${dependenciesXml}
+\${dependenciesXml}
   </dependencies>
   <build>
     <plugins>
@@ -274,8 +334,31 @@ ${dependenciesXml}
     dbDriver = 'org.postgresql.Driver';
     dbDialect = 'org.hibernate.dialect.PostgreSQLDialect';
   }
-  zip.file('src/main/resources/application.yml', `spring:\n  application:\n    name: ${config.project.name}\n  datasource:\n    url: ${dbUrl}\n    driverClassName: ${dbDriver}\n    username: sa\n    password: password\n  jpa:\n    database-platform: ${dbDialect}\n    hibernate:\n      ddl-auto: update\n`);
+  let loggingYaml = `
+logging:
+  level:
+    root: INFO
+    ${basePackage}: DEBUG`;
+    
+  if (config.features.springAi) {
+    loggingYaml += `
+spring:
+  ai:
+    openai:
+      api-key: \${OPENAI_API_KEY}
+    vectorstore:
+      pgvector:
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        dimensions: 1536`;
+  }
+
+  zip.file('src/main/resources/application.yml', `spring:\n  application:\n    name: ${config.project.name}\n  datasource:\n    url: ${dbUrl}\n    driverClassName: ${dbDriver}\n    username: sa\n    password: password\n  jpa:\n    database-platform: ${dbDialect}\n    hibernate:\n      ddl-auto: update\nmanagement:\n  endpoints:\n    web:\n      exposure:\n        include: health,info,prometheus\n  endpoint:\n    health:\n      show-details: always\n${loggingYaml}\n`);
   
+  // Call AI and Infra Generators
+  generateInfrastructure(zip, config);
+  generateAiModule(zip, config, basePackagePath, basePackage);
+
   // Add Application.java
   zip.file(`${basePackagePath}/Application.java`, `package ${basePackage};\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\n\n@SpringBootApplication\npublic class Application {\n    public static void main(String[] args) {\n        SpringApplication.run(Application.class, args);\n    }\n}\n`);
 
@@ -286,7 +369,58 @@ ${dependenciesXml}
 
   // Global Exception Handler
   if (config.features.globalExceptionHandler) {
-    zip.file(`${basePackagePath}/config/GlobalExceptionHandler.java`, `package ${basePackage}.config;\n\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.MethodArgumentNotValidException;\nimport org.springframework.web.bind.annotation.ControllerAdvice;\nimport org.springframework.web.bind.annotation.ExceptionHandler;\nimport java.util.HashMap;\nimport java.util.Map;\n\n@ControllerAdvice\npublic class GlobalExceptionHandler {\n\n    @ExceptionHandler(MethodArgumentNotValidException.class)\n    public ResponseEntity<Map<String, String>> handleValidationExceptions(MethodArgumentNotValidException ex) {\n        Map<String, String> errors = new HashMap<>();\n        ex.getBindingResult().getFieldErrors().forEach(error -> \n            errors.put(error.getField(), error.getDefaultMessage()));\n        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errors);\n    }\n\n    @ExceptionHandler(Exception.class)\n    public ResponseEntity<String> handleAllExceptions(Exception ex) {\n        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ex.getMessage());\n    }\n}\n`);
+    zip.file(`${basePackagePath}/config/GlobalExceptionHandler.java`, `package ${basePackage}.config;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.security.access.AccessDeniedException;
+${config.features.security !== 'none' ? 'import org.springframework.security.core.AuthenticationException;' : ''}
+import jakarta.validation.ConstraintViolationException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
+import ${basePackage}.common.dto.ApiResponse;
+
+@ControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidationExceptions(MethodArgumentNotValidException ex) {
+        Map<String, String> errors = ex.getBindingResult().getFieldErrors().stream()
+            .collect(Collectors.toMap(FieldError::getField, FieldError::getDefaultMessage, (existing, replacement) -> existing));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error("Validation failed", "VALIDATION_ERROR", errors));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiResponse<String>> handleConstraintViolation(ConstraintViolationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error("Constraint violation: " + ex.getMessage(), "CONSTRAINT_VIOLATION", null));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<String>> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+            .body(ApiResponse.error("Access denied: " + ex.getMessage(), "ACCESS_DENIED", null));
+    }
+${config.features.security !== 'none' ? `
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiResponse<String>> handleAuthentication(AuthenticationException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(ApiResponse.error("Authentication failed: " + ex.getMessage(), "UNAUTHORIZED", null));
+    }
+` : ''}
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<String>> handleAllExceptions(Exception ex) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(ApiResponse.error("An unexpected error occurred: " + ex.getMessage(), "INTERNAL_SERVER_ERROR", null));
+    }
+}
+`);
   }
 
   // AOP Logging
@@ -297,63 +431,201 @@ ${dependenciesXml}
   // JpaAuditing
   const hasAudit = config.entities.some(e => e.auditFields);
   if (hasAudit) {
-    zip.file(`${basePackagePath}/config/AuditConfig.java`, `package ${basePackage}.config;\n\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.data.jpa.repository.config.EnableJpaAuditing;\n\n@Configuration\n@EnableJpaAuditing\npublic class AuditConfig {\n}\n`);
-  }
+    zip.file(`${basePackagePath}/config/AuditConfig.java`, `package ${basePackage}.config;
 
-  // Security
-  if (config.features.security !== 'none') {
-    if (config.features.security === 'jwt') {
-      // JwtService
-      zip.file(`${basePackagePath}/security/JwtService.java`, `package ${basePackage}.security;\n\nimport io.jsonwebtoken.Claims;\nimport io.jsonwebtoken.Jwts;\nimport io.jsonwebtoken.SignatureAlgorithm;\nimport io.jsonwebtoken.security.Keys;\nimport org.springframework.security.core.userdetails.UserDetails;\nimport org.springframework.stereotype.Service;\nimport java.security.Key;\nimport java.util.Date;\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.function.Function;\n\n@Service\npublic class JwtService {\n    private static final Key SECRET_KEY = Keys.secretKeyFor(SignatureAlgorithm.HS256);\n\n    public String extractUsername(String token) {\n        return extractClaim(token, Claims::getSubject);\n    }\n\n    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {\n        final Claims claims = extractAllClaims(token);\n        return claimsResolver.apply(claims);\n    }\n\n    public String generateToken(UserDetails userDetails) {\n        return generateToken(new HashMap<>(), userDetails);\n    }\n\n    public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {\n        return Jwts.builder()\n                .setClaims(extraClaims)\n                .setSubject(userDetails.getUsername())\n                .setIssuedAt(new Date(System.currentTimeMillis()))\n                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 24))\n                .signWith(SECRET_KEY)\n                .compact();\n    }\n\n    public boolean isTokenValid(String token, UserDetails userDetails) {\n        final String username = extractUsername(token);\n        return (username.equals(userDetails.getUsername())) && !isTokenExpired(token);\n    }\n\n    private boolean isTokenExpired(String token) {\n        return extractExpiration(token).before(new Date());\n    }\n\n    private Date extractExpiration(String token) {\n        return extractClaim(token, Claims::getExpiration);\n    }\n\n    private Claims extractAllClaims(String token) {\n        return Jwts.parserBuilder().setSigningKey(SECRET_KEY).build().parseClaimsJws(token).getBody();\n    }\n}\n`);
-      
-      // JwtAuthenticationFilter
-      zip.file(`${basePackagePath}/security/JwtAuthenticationFilter.java`, `package ${basePackage}.security;\n\nimport jakarta.servlet.FilterChain;\nimport jakarta.servlet.ServletException;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\nimport lombok.RequiredArgsConstructor;\nimport org.springframework.lang.NonNull;\nimport org.springframework.security.authentication.UsernamePasswordAuthenticationToken;\nimport org.springframework.security.core.context.SecurityContextHolder;\nimport org.springframework.security.core.userdetails.UserDetails;\nimport org.springframework.security.core.userdetails.UserDetailsService;\nimport org.springframework.security.web.authentication.WebAuthenticationDetailsSource;\nimport org.springframework.stereotype.Component;\nimport org.springframework.web.filter.OncePerRequestFilter;\nimport java.io.IOException;\n\n@Component\n@RequiredArgsConstructor\npublic class JwtAuthenticationFilter extends OncePerRequestFilter {\n\n    private final JwtService jwtService;\n    private final UserDetailsService userDetailsService;\n\n    @Override\n    protected void doFilterInternal(\n            @NonNull HttpServletRequest request,\n            @NonNull HttpServletResponse response,\n            @NonNull FilterChain filterChain\n    ) throws ServletException, IOException {\n        final String authHeader = request.getHeader("Authorization");\n        final String jwt;\n        final String userEmail;\n        if (authHeader == null || !authHeader.startsWith("Bearer ")) {\n            filterChain.doFilter(request, response);\n            return;\n        }\n        jwt = authHeader.substring(7);\n        userEmail = jwtService.extractUsername(jwt);\n        if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {\n            UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);\n            if (jwtService.isTokenValid(jwt, userDetails)) {\n                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(\n                        userDetails, null, userDetails.getAuthorities()\n                );\n                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));\n                SecurityContextHolder.getContext().setAuthentication(authToken);\n            }\n        }\n        filterChain.doFilter(request, response);\n    }\n}\n`);
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.domain.AuditorAware;
+import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
+${config.features.security !== 'none' ? 'import org.springframework.security.core.Authentication;\nimport org.springframework.security.core.context.SecurityContextHolder;' : ''}
+import java.util.Optional;
 
-      // SecurityConfig
-      let secCode = `package ${basePackage}.config;\n\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;\nimport org.springframework.security.web.SecurityFilterChain;\nimport lombok.RequiredArgsConstructor;\nimport ${basePackage}.security.JwtAuthenticationFilter;\nimport org.springframework.security.config.http.SessionCreationPolicy;\nimport org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;\nimport org.springframework.security.authentication.AuthenticationProvider;\n\n@Configuration\n@EnableWebSecurity\n@RequiredArgsConstructor\npublic class SecurityConfig {\n\n    private final JwtAuthenticationFilter jwtAuthFilter;\n    private final AuthenticationProvider authenticationProvider;\n\n    @Bean\n    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {\n        http.csrf(csrf -> csrf.disable())\n            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n            .authorizeHttpRequests(auth -> auth\n                .requestMatchers("/api/v1/auth/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()\n                .anyRequest().authenticated()\n            )\n            .authenticationProvider(authenticationProvider)\n            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);\n        return http.build();\n    }\n}\n`;
-      zip.file(`${basePackagePath}/config/SecurityConfig.java`, secCode);
-
-      // ApplicationConfig for Auth Beans
-      let userRepoPackage = '';
-      let userEntityPackage = '';
-      if (config.architecture.type === 'hexagonal' || config.architecture.type === 'clean') {
-        userRepoPackage = `${basePackage}.domain.repository`;
-        userEntityPackage = `${basePackage}.domain.model`;
-      } else if (config.architecture.packageOrganization === 'feature' || config.architecture.type === 'vertical-slice') {
-        userRepoPackage = `${basePackage}.user`;
-        userEntityPackage = `${basePackage}.user`;
-      } else {
-        userRepoPackage = `${basePackage}.repository`;
-        userEntityPackage = `${basePackage}.model`;
-      }
-
-      zip.file(`${basePackagePath}/config/ApplicationConfig.java`, `package ${basePackage}.config;\n\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.authentication.AuthenticationManager;\nimport org.springframework.security.authentication.AuthenticationProvider;\nimport org.springframework.security.authentication.dao.DaoAuthenticationProvider;\nimport org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;\nimport org.springframework.security.core.userdetails.UserDetailsService;\nimport org.springframework.security.core.userdetails.UsernameNotFoundException;\nimport org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport lombok.RequiredArgsConstructor;\nimport ${userRepoPackage}.UserRepository;\n\n@Configuration\n@RequiredArgsConstructor\npublic class ApplicationConfig {\n\n    private final UserRepository userRepository;\n\n    @Bean\n    public UserDetailsService userDetailsService() {\n        return username -> userRepository.findByUsername(username)\n                .map(user -> org.springframework.security.core.userdetails.User.builder()\n                        .username(user.getUsername())\n                        .password(user.getPassword())\n                        .roles(String.valueOf(user.getRole()))\n                        .build())\n                .orElseThrow(() -> new UsernameNotFoundException("User not found"));\n    }\n\n    @Bean\n    public AuthenticationProvider authenticationProvider() {\n        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();\n        authProvider.setUserDetailsService(userDetailsService());\n        authProvider.setPasswordEncoder(passwordEncoder());\n        return authProvider;\n    }\n\n    @Bean\n    public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {\n        return config.getAuthenticationManager();\n    }\n\n    @Bean\n    public PasswordEncoder passwordEncoder() {\n        return new BCryptPasswordEncoder();\n    }\n}\n`);
-
-      // Auth Controller and DTOs
-      zip.file(`${basePackagePath}/security/AuthRequest.java`, `package ${basePackage}.security;\n\nimport lombok.Data;\n\n@Data\npublic class AuthRequest {\n    private String username;\n    private String password;\n}\n`);
-      zip.file(`${basePackagePath}/security/RegisterRequest.java`, `package ${basePackage}.security;\n\nimport lombok.Data;\n\n@Data\npublic class RegisterRequest {\n    private String username;\n    private String email;\n    private String password;\n}\n`);
-      zip.file(`${basePackagePath}/security/AuthResponse.java`, `package ${basePackage}.security;\n\nimport lombok.AllArgsConstructor;\nimport lombok.Data;\n\n@Data\n@AllArgsConstructor\npublic class AuthResponse {\n    private String token;\n}\n`);
-
-      let userEntity = config.entities.find(e => e.name === 'User');
-      let roleField = userEntity?.fields.find(f => f.name === 'role' && f.type === 'Enum');
-      let setRoleCode = roleField ? `user.setRole(${userEntityPackage}.Role.USER);` : `user.setRole("USER");`;
-
-      zip.file(`${basePackagePath}/security/AuthController.java`, `package ${basePackage}.security;\n\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.*;\nimport lombok.RequiredArgsConstructor;\nimport org.springframework.security.authentication.AuthenticationManager;\nimport org.springframework.security.authentication.UsernamePasswordAuthenticationToken;\nimport org.springframework.security.crypto.password.PasswordEncoder;\nimport ${userEntityPackage}.User;\nimport ${userRepoPackage}.UserRepository;\n\n@RestController\n@RequestMapping("/api/v1/auth")\n@RequiredArgsConstructor\npublic class AuthController {\n\n    private final AuthenticationManager authenticationManager;\n    private final JwtService jwtService;\n    private final UserRepository userRepository;\n    private final PasswordEncoder passwordEncoder;\n\n    @PostMapping("/login")\n    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {\n        authenticationManager.authenticate(\n                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())\n        );\n        var user = userRepository.findByUsername(request.getUsername()).orElseThrow();\n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(String.valueOf(user.getRole()))\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n\n    @PostMapping("/register")\n    public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {\n        var user = new User();\n        user.setUsername(request.getUsername());\n        user.setEmail(request.getEmail());\n        user.setPassword(passwordEncoder.encode(request.getPassword()));\n        ${setRoleCode}\n        userRepository.save(user);\n        \n        var userDetails = org.springframework.security.core.userdetails.User.builder()\n                .username(user.getUsername())\n                .password(user.getPassword())\n                .roles(String.valueOf(user.getRole()))\n                .build();\n        var jwtToken = jwtService.generateToken(userDetails);\n        return ResponseEntity.ok(new AuthResponse(jwtToken));\n    }\n}\n`);
-    } else {
-      let secCode = `package ${basePackage}.config;\n\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.security.config.annotation.web.builders.HttpSecurity;\nimport org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;\nimport org.springframework.security.web.SecurityFilterChain;\n\n@Configuration\n@EnableWebSecurity\npublic class SecurityConfig {\n\n    @Bean\n    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {\n`;
-      if (config.features.security === 'oauth2') {
-        secCode += `        http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())\n            .oauth2ResourceServer(oauth2 -> oauth2.jwt());\n`;
-      } else {
-        secCode += `        http.authorizeHttpRequests(auth -> auth.anyRequest().authenticated())\n            .formLogin(form -> form.permitAll());\n`;
-      }
-      secCode += `        return http.build();\n    }\n}\n`;
-      zip.file(`${basePackagePath}/config/SecurityConfig.java`, secCode);
+@Configuration
+@EnableJpaAuditing(auditorAwareRef = "auditorAware")
+public class AuditConfig {
+    @Bean
+    public AuditorAware<String> auditorAware() {
+        return () -> {
+${config.features.security !== 'none' ? `            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth == null || !auth.isAuthenticated() || auth.getPrincipal().equals("anonymousUser")) {
+                return Optional.of("system");
+            }
+            return Optional.of(auth.getName());` : `            return Optional.of("system");`}
+        };
     }
+}
+`);
   }
+
+  // Security (Extracted)
+  let userRepoPackage = '';
+  let userEntityPackage = '';
+  if (config.architecture.type === 'hexagonal' || config.architecture.type === 'clean') {
+    userRepoPackage = `${basePackage}.domain.repository`;
+    userEntityPackage = `${basePackage}.domain.model`;
+  } else if (config.architecture.packageOrganization === 'feature' || config.architecture.type === 'vertical-slice') {
+    userRepoPackage = `${basePackage}.user`;
+    userEntityPackage = `${basePackage}.user`;
+  } else {
+    userRepoPackage = `${basePackage}.repository`;
+    userEntityPackage = `${basePackage}.model`;
+  }
+  generateSecurityModule(zip, config, basePackagePath, basePackage, userRepoPackage, userEntityPackage);
 
   // Dynamic Filters
   if (config.features.dynamicFilters) {
     zip.file(`${basePackagePath}/repository/specification/BaseSpecification.java`, `package ${basePackage}.repository.specification;\n\nimport org.springframework.data.jpa.domain.Specification;\n\npublic class BaseSpecification<T> {\n    public static <T> Specification<T> hasField(String field, Object value) {\n        return (root, query, cb) -> cb.equal(root.get(field), value);\n    }\n}\n`);
+  }
+
+  // CORS Config
+  zip.file(`${basePackagePath}/config/CorsConfig.java`, `package ${basePackage}.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+@Configuration
+public class CorsConfig {
+    @Bean
+    public WebMvcConfigurer corsConfigurer() {
+        return new WebMvcConfigurer() {
+            @Override
+            public void addCorsMappings(CorsRegistry registry) {
+                registry.addMapping("/**")
+                        .allowedOriginPatterns("*")
+                        .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
+                        .allowedHeaders("*")
+                        .allowCredentials(true);
+            }
+        };
+    }
+}
+`);
+
+  // Common Base Classes
+  const commonPackagePath = `${basePackagePath}/common`;
+  const commonPackage = `${basePackage}.common`;
+  
+  zip.file(`${commonPackagePath}/dto/ApiResponse.java`, `package ${commonPackage}.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+public class ApiResponse<T> {
+    private boolean success;
+    private String message;
+    private T data;
+    private String errorCode;
+    private String errorId;
+    private java.time.LocalDateTime timestamp;
+
+    public static <T> ApiResponse<T> success(T data) {
+        return ApiResponse.<T>builder()
+                .success(true)
+                .message("Operation successful")
+                .data(data)
+                .timestamp(java.time.LocalDateTime.now())
+                .build();
+    }
+    
+    public static <T> ApiResponse<T> success(T data, String message) {
+        return ApiResponse.<T>builder()
+                .success(true)
+                .message(message)
+                .data(data)
+                .timestamp(java.time.LocalDateTime.now())
+                .build();
+    }
+
+    public static <T> ApiResponse<T> error(String message, String errorCode, T data) {
+        return ApiResponse.<T>builder()
+                .success(false)
+                .message(message)
+                .errorCode(errorCode)
+                .errorId(java.util.UUID.randomUUID().toString())
+                .data(data)
+                .timestamp(java.time.LocalDateTime.now())
+                .build();
+    }
+}`);
+
+  // Page Response
+  zip.file(`${commonPackagePath}/dto/PageResponse.java`, `package ${commonPackage}.dto;
+
+import java.util.List;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.domain.Page;
+
+@Data
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+public class PageResponse<T> {
+    private List<T> content;
+    private int pageNumber;
+    private int pageSize;
+    private long totalElements;
+    private int totalPages;
+    private boolean last;
+
+    public static <T> PageResponse<T> of(Page<T> page) {
+        return PageResponse.<T>builder()
+                .content(page.getContent())
+                .pageNumber(page.getNumber())
+                .pageSize(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
+                .build();
+    }
+}`);
+
+  if (hasAudit) {
+    zip.file(`${commonPackagePath}/entity/BaseAuditingEntity.java`, `package ${commonPackage}.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.MappedSuperclass;
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDateTime;
+
+@MappedSuperclass
+@EntityListeners(AuditingEntityListener.class)
+@Getter
+@Setter
+public abstract class BaseAuditingEntity {
+
+    @CreatedBy
+    @Column(updatable = false)
+    private String createdBy;
+
+    @CreatedDate
+    @Column(updatable = false)
+    private LocalDateTime createdAt;
+
+    @LastModifiedBy
+    private String lastModifiedBy;
+
+    @LastModifiedDate
+    private LocalDateTime updatedAt;
+}`);
   }
 
   // Integration Tests
@@ -433,8 +705,13 @@ ${dependenciesXml}
     }
     
     let annotations = ['@Data', '@Entity', `@Table(name = "${e.name.toLowerCase()}s")`];
+    let extendsClause = '';
+    
     if (e.auditFields) {
-      annotations.push('@EntityListeners(AuditingEntityListener.class)');
+      imports.push(`import ${commonPackage}.entity.BaseAuditingEntity;`);
+      imports.push('import org.hibernate.envers.Audited;');
+      extendsClause = ' extends BaseAuditingEntity';
+      annotations.push('@Audited');
     }
     if (e.softDelete) {
       imports.push('import org.hibernate.annotations.SQLDelete;');
@@ -463,6 +740,11 @@ ${dependenciesXml}
             fieldAnnos.push('@NotNull');
           }
         }
+        
+        if (f.type === 'String' && f.name.toLowerCase().includes('email')) {
+          fieldAnnos.push('@Email(message = "Email should be valid")');
+          imports.push('import jakarta.validation.constraints.Email;');
+        }
         if (f.unique) col += ', unique = true';
         if (f.length) {
           col += `, length = ${f.length}`;
@@ -474,6 +756,11 @@ ${dependenciesXml}
           let min = f.minLength || 0;
           let max = f.maxLength || f.length || 255;
           fieldAnnos.push(`@Size(min = ${min}, max = ${max})`);
+        }
+
+        if (f.type === 'String' && f.pattern) {
+          fieldAnnos.push(`@Pattern(regexp = "${f.pattern.replace(/\\/g, '\\\\')}")`);
+          imports.push('import jakarta.validation.constraints.Pattern;');
         }
 
         if (f.type === 'Enum') {
@@ -515,9 +802,6 @@ ${dependenciesXml}
 
     relationImports.forEach(imp => imports.push(imp));
 
-    if (e.auditFields) {
-      fieldsCode += `\n\n    @CreatedDate\n    @Column(updatable = false)\n    private LocalDateTime createdAt;\n\n    @LastModifiedDate\n    private LocalDateTime updatedAt;`;
-    }
     if (e.softDelete) {
       fieldsCode += `\n\n    private boolean deleted = false;`;
     }
@@ -526,12 +810,13 @@ ${dependenciesXml}
     }
 
     let entityJavadoc = e.description ? `/**\n * ${e.description}\n */\n` : '';
-    let entityCode = `package ${entityPackage};\n\n${imports.join('\n')}\n\n${entityJavadoc}${annotations.join('\n')}\npublic class ${e.name} {\n${fieldsCode}\n}\n`;
+    let entityCode = `package ${entityPackage};\n\n${imports.join('\n')}\n\n${entityJavadoc}${annotations.join('\n')}\npublic class ${e.name}${extendsClause} {\n${fieldsCode}\n}\n`;
     zip.file(entityPath, entityCode);
 
     e.fields.filter(f => f.type === 'Enum').forEach(f => {
       let enumName = f.name.charAt(0).toUpperCase() + f.name.slice(1);
-      let enumValues = f.customEnumValues ? f.customEnumValues.split(',').map(v => v.trim()).join(', ') : 'VALUE1, VALUE2';
+      let defaultEnumVals = f.name.toLowerCase() === 'role' ? 'ADMIN, USER, VIEWER' : 'VALUE1, VALUE2';
+      let enumValues = f.customEnumValues ? f.customEnumValues.split(',').map(v => v.trim()).join(', ') : defaultEnumVals;
       let enumCode = `package ${entityPackage};\n\npublic enum ${enumName} {\n    ${enumValues}\n}\n`;
       let enumPath = entityPath.replace(`${e.name}.java`, `${enumName}.java`);
       zip.file(enumPath, enumCode);
@@ -548,6 +833,15 @@ ${dependenciesXml}
         fieldAnnos.push(`@Size(min = ${min}, max = ${max})`);
       }
       if (f.type === 'String' && f.notEmpty) fieldAnnos.push('@NotEmpty');
+      
+      if (f.type === 'String' && f.name.toLowerCase().includes('email')) {
+        fieldAnnos.push('@Email(message = "Email should be valid")');
+      }
+
+      if (f.type === 'String' && f.pattern) {
+        fieldAnnos.push(`@Pattern(regexp = "${f.pattern.replace(/\\/g, '\\\\')}")`);
+      }
+      
       let typeName = f.type === 'Enum' ? f.name.charAt(0).toUpperCase() + f.name.slice(1) : f.type;
       return `${javadoc}    ${fieldAnnos.join('\n    ')}\n    private ${typeName} ${f.name};`;
     }).join('\n\n');
@@ -592,7 +886,7 @@ ${dependenciesXml}
       .map(r => `    @org.mapstruct.Mapping(source = "${r.targetEntity.toLowerCase()}.id", target = "${r.targetEntity.toLowerCase()}Id")`)
       .join('\n');
 
-    let mapperCode = `package ${mapperPackage};\n\nimport org.mapstruct.Mapper;\nimport ${entityPackage}.${e.name};\nimport ${dtoPackage}.${e.name}RequestDTO;\nimport ${dtoPackage}.${e.name}ResponseDTO;\n\n@Mapper(componentModel = "spring")\npublic interface ${e.name}Mapper {\n${mapperMappings}\n    ${e.name} toEntity(${e.name}RequestDTO dto);\n${mapperResMappings}\n    ${e.name}ResponseDTO toDto(${e.name} entity);\n}\n`;
+    let mapperCode = `package ${mapperPackage};\n\nimport org.mapstruct.Mapper;\nimport org.mapstruct.ReportingPolicy;\nimport ${entityPackage}.${e.name};\nimport ${dtoPackage}.${e.name}RequestDTO;\nimport ${dtoPackage}.${e.name}ResponseDTO;\n\n@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)\npublic interface ${e.name}Mapper {\n${mapperMappings}\n    ${e.name} toEntity(${e.name}RequestDTO dto);\n${mapperResMappings}\n    ${e.name}ResponseDTO toDto(${e.name} entity);\n}\n`;
     zip.file(mapperPath, mapperCode);
 
     // Repository
@@ -609,12 +903,72 @@ ${dependenciesXml}
     let repoCode = `package ${repoPackage};\n\nimport ${entityPackage}.${e.name};\nimport org.springframework.data.jpa.repository.JpaRepository;\n${config.features.dynamicFilters ? 'import org.springframework.data.jpa.repository.JpaSpecificationExecutor;\n' : ''}\npublic interface ${e.name}Repository extends ${repoExtends} {\n${repoMethods}}\n`;
     zip.file(repoPath, repoCode);
 
-    // Service
-    let serviceCode = `package ${servicePackage};\n\nimport org.springframework.stereotype.Service;\nimport lombok.RequiredArgsConstructor;\nimport ${repoPackage}.${e.name}Repository;\nimport ${entityPackage}.${e.name};\nimport ${dtoPackage}.${e.name}RequestDTO;\nimport ${dtoPackage}.${e.name}ResponseDTO;\nimport ${mapperPackage}.${e.name}Mapper;\nimport java.util.List;\nimport java.util.stream.Collectors;\n\n@Service\n@RequiredArgsConstructor\npublic class ${e.name}Service {\n    private final ${e.name}Repository repository;\n    private final ${e.name}Mapper mapper;\n\n    public ${e.name}ResponseDTO create(${e.name}RequestDTO dto) {\n        ${e.name} entity = mapper.toEntity(dto);\n        return mapper.toDto(repository.save(entity));\n    }\n\n    public List<${e.name}ResponseDTO> findAll() {\n        return repository.findAll().stream().map(mapper::toDto).collect(Collectors.toList());\n    }\n}\n`;
-    zip.file(servicePath, serviceCode);
+    // Service Interface and Impl
+    let serviceInterfacePath = servicePath;
+    let serviceImplPath = servicePath.replace('.java', 'Impl.java');
+    if (config.architecture.type === 'hexagonal' || config.architecture.type === 'clean') {
+      serviceImplPath = servicePath.replace('application/service', 'application/service/impl');
+    } else if (config.architecture.packageOrganization === 'feature' || config.architecture.type === 'vertical-slice') {
+      serviceImplPath = servicePath.replace('.java', 'Impl.java');
+    } else {
+      serviceImplPath = servicePath.replace('service/', 'service/impl/');
+    }
 
-    // Controller
-    let controllerCode = `package ${controllerPackage};\n\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.http.ResponseEntity;\nimport jakarta.validation.Valid;\nimport lombok.RequiredArgsConstructor;\nimport ${servicePackage}.${e.name}Service;\nimport ${dtoPackage}.${e.name}RequestDTO;\nimport ${dtoPackage}.${e.name}ResponseDTO;\nimport java.util.List;\n\n@RestController\n@RequestMapping("/api/v1/${e.name.toLowerCase()}s")\n@RequiredArgsConstructor\npublic class ${e.name}Controller {\n    private final ${e.name}Service service;\n\n    @PostMapping\n    public ResponseEntity<${e.name}ResponseDTO> create(@Valid @RequestBody ${e.name}RequestDTO dto) {\n        return ResponseEntity.ok(service.create(dto));\n    }\n\n    @GetMapping\n    public ResponseEntity<List<${e.name}ResponseDTO>> findAll() {\n        return ResponseEntity.ok(service.findAll());\n    }\n}\n`;
+    let serviceInterfaceCode = `package ${servicePackage};
+
+import org.springframework.data.domain.Pageable;
+import ${commonPackage}.dto.PageResponse;
+import ${dtoPackage}.${e.name}RequestDTO;
+import ${dtoPackage}.${e.name}ResponseDTO;
+
+public interface ${e.name}Service {
+    ${e.name}ResponseDTO create(${e.name}RequestDTO dto);
+    PageResponse<${e.name}ResponseDTO> findAll(Pageable pageable);
+}
+`;
+    zip.file(serviceInterfacePath, serviceInterfaceCode);
+
+    let serviceImplPackage = servicePackage + (config.architecture.packageOrganization === 'feature' || config.architecture.type === 'vertical-slice' ? '' : '.impl');
+    let serviceImplCode = `package ${serviceImplPackage};
+
+import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import lombok.RequiredArgsConstructor;
+import ${repoPackage}.${e.name}Repository;
+import ${entityPackage}.${e.name};
+import ${commonPackage}.dto.PageResponse;
+import ${dtoPackage}.${e.name}RequestDTO;
+import ${dtoPackage}.${e.name}ResponseDTO;
+import ${mapperPackage}.${e.name}Mapper;
+import ${servicePackage}.${e.name}Service;
+
+@Service
+@RequiredArgsConstructor
+public class ${e.name}ServiceImpl implements ${e.name}Service {
+    private final ${e.name}Repository repository;
+    private final ${e.name}Mapper mapper;
+
+    @Override
+    public ${e.name}ResponseDTO create(${e.name}RequestDTO dto) {
+        ${e.name} entity = mapper.toEntity(dto);
+        return mapper.toDto(repository.save(entity));
+    }
+
+    @Override
+    public PageResponse<${e.name}ResponseDTO> findAll(Pageable pageable) {
+        Page<${e.name}> page = repository.findAll(pageable);
+        return PageResponse.of(page.map(mapper::toDto));
+    }
+}
+`;
+    zip.file(serviceImplPath, serviceImplCode);
+
+    if (config.features.security !== 'none') {
+      imports.push('import org.springframework.security.access.prepost.PreAuthorize;');
+    }
+
+    let controllerCode = `package ${controllerPackage};\n\nimport org.springframework.web.bind.annotation.*;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.data.domain.PageRequest;\nimport org.springframework.data.domain.Pageable;\nimport org.springframework.data.domain.Sort;\nimport jakarta.validation.Valid;\nimport lombok.RequiredArgsConstructor;\n${imports.filter(i => i.includes('PreAuthorize')).join('\n')}\nimport ${servicePackage}.${e.name}Service;\nimport ${commonPackage}.dto.ApiResponse;\nimport ${commonPackage}.dto.PageResponse;\nimport ${dtoPackage}.${e.name}RequestDTO;\nimport ${dtoPackage}.${e.name}ResponseDTO;\n\n@RestController\n@RequestMapping("/api/v1/${e.name.toLowerCase()}s")\n@RequiredArgsConstructor\npublic class ${e.name}Controller {\n    private final ${e.name}Service service;\n\n${config.features.security !== 'none' ? '    @PreAuthorize("hasAnyRole(\'ADMIN\', \'USER\')")\n' : ''}    @PostMapping\n    public ResponseEntity<ApiResponse<${e.name}ResponseDTO>> create(@Valid @RequestBody ${e.name}RequestDTO dto) {\n        return ResponseEntity.ok(ApiResponse.success(service.create(dto), "${e.name} created successfully"));\n    }\n\n${config.features.security !== 'none' ? '    @PreAuthorize("hasAnyRole(\'ADMIN\', \'USER\', \'VIEWER\')")\n' : ''}    @GetMapping\n    public ResponseEntity<ApiResponse<PageResponse<${e.name}ResponseDTO>>> findAll(\n            @RequestParam(defaultValue = "0") int page,\n            @RequestParam(defaultValue = "10") int size,\n            @RequestParam(defaultValue = "id,desc") String[] sort) {\n        Sort.Direction direction = sort[1].equalsIgnoreCase("desc") ? Sort.Direction.DESC : Sort.Direction.ASC;\n        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sort[0]));\n        return ResponseEntity.ok(ApiResponse.success(service.findAll(pageable)));\n    }\n}\n`;
     zip.file(controllerPath, controllerCode);
 
     // Unit & Integration Tests

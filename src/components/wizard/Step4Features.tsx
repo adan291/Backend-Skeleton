@@ -3,6 +3,7 @@ import { ProjectConfig } from '../../types';
 import { Card, CardContent } from '../ui/Card';
 import { Checkbox } from '../ui/Checkbox';
 import { Select } from '../ui/Select';
+import { Globe, Database, Shield, Cpu, Box, Terminal, Zap, Bug, Layers, Activity, Clock } from 'lucide-react';
 
 type Props = {
   config: ProjectConfig;
@@ -31,86 +32,168 @@ export function Step4Features({ config, updateConfig }: Props) {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <h3 className="text-lg font-medium text-gray-900 mb-4">Additional Features</h3>
+    <div className="space-y-10 animate-in fade-in slide-in-from-bottom-8 duration-700 pb-12">
+      <div className="border-b border-gray-50 pb-6">
+        <h3 className="text-xl font-bold tracking-tight text-gray-900">System Capabilities</h3>
+        <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mt-1">Configure cross-cutting concerns and integrations</p>
+      </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card>
-          <CardContent className="p-5 space-y-4">
-            <h4 className="font-medium text-gray-900 border-b pb-2">API & Data</h4>
-            <Checkbox 
-              id="feat-pagination" 
-              label="Pagination (Spring Data Pageable)" 
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
+        {/* Group: API & Access */}
+        <section className="space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
+              <Globe className="w-4 h-4" />
+            </div>
+            <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">API & Data Access</h4>
+          </div>
+          <div className="space-y-3">
+            <FeatureCard 
+              title="Pagination & Sorting" 
+              desc="Full integration with Spring Data Pageable."
+              icon={<Layers className="w-5 h-5 text-blue-500" />}
               checked={config.features.pagination}
               onChange={() => toggleFeature('pagination')}
             />
-            <Checkbox 
-              id="feat-filters" 
-              label="Dynamic Filters (Specifications/QueryDSL)" 
+            <FeatureCard 
+              title="Dynamic Filters" 
+              desc="QueryDSL specifications for complex searches."
+              icon={<Zap className="w-5 h-5 text-amber-500" />}
               checked={config.features.dynamicFilters}
               onChange={() => toggleFeature('dynamicFilters')}
             />
-            <Checkbox 
-              id="feat-swagger" 
-              label="Swagger / OpenAPI Documentation" 
+            <FeatureCard 
+              title="OpenAPI 3 / Swagger" 
+              desc="Automatic documentation for all endpoints."
+              icon={<Terminal className="w-5 h-5 text-emerald-500" />}
               checked={config.features.swagger}
               onChange={() => toggleFeature('swagger')}
             />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card>
-          <CardContent className="p-5 space-y-4">
-            <h4 className="font-medium text-gray-900 border-b pb-2">Core & Cross-cutting</h4>
-            <Checkbox 
-              id="feat-exception" 
-              label="Global Exception Handler (@ControllerAdvice)" 
-              checked={config.features.globalExceptionHandler}
-              onChange={() => toggleFeature('globalExceptionHandler')}
+        {/* Group: Security & Observability */}
+        <section className="space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
+              <Shield className="w-4 h-4" />
+            </div>
+            <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Security & Integrity</h4>
+          </div>
+          <div className="space-y-3">
+            <div className="bg-white border border-gray-100 p-4 rounded-2xl shadow-sm space-y-3">
+              <p className="text-[11px] font-bold uppercase text-gray-400 ml-1">Authentication Strategy</p>
+              <Select 
+                value={config.features.security}
+                onChange={e => handleSelectChange('security', e.target.value)}
+                options={[
+                  { value: 'none', label: 'No Security (Public)' },
+                  { value: 'jwt', label: 'JWT (Stateless Identity)' },
+                  { value: 'oauth2', label: 'OAuth2 Resource Server' },
+                  { value: 'session', label: 'Server Sessions (Stateful)' }
+                ]}
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3">
+               <FeatureCard 
+                title="Global Exceptions" 
+                desc="Structured error responses via @ControllerAdvice."
+                icon={<Bug className="w-5 h-5 text-red-400" />}
+                checked={config.features.globalExceptionHandler}
+                onChange={() => toggleFeature('globalExceptionHandler')}
+              />
+              <FeatureCard 
+                title="Audit Trail" 
+                desc="AOP based logs for entity state changes."
+                icon={<Clock className="w-5 h-5 text-indigo-400" />}
+                checked={config.features.logging}
+                onChange={() => toggleFeature('logging')}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Group: Modern Stack */}
+        <section className="space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
+              <Cpu className="w-4 h-4" />
+            </div>
+            <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Infrastructure & AI</h4>
+          </div>
+          <div className="space-y-3">
+            <FeatureCard 
+              title="Spring AI Integration" 
+              desc="Pre-configured Vector store and LLM clients."
+              icon={<Zap className="w-5 h-5 text-purple-500 fill-purple-100" />}
+              checked={config.features.springAi}
+              onChange={() => toggleFeature('springAi')}
             />
-            <Checkbox 
-              id="feat-logging" 
-              label="AOP Logging (Request/Response)" 
-              checked={config.features.logging}
-              onChange={() => toggleFeature('logging')}
+            <FeatureCard 
+              title="Docker Overlay" 
+              desc="Docker-compose with DB, Cache and API nodes."
+              icon={<Box className="w-5 h-5 text-cyan-500" />}
+              checked={config.features.dockerCompose}
+              onChange={() => toggleFeature('dockerCompose')}
             />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
+
+        {/* Group: Quality Control */}
+        <section className="space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
+              <Activity className="w-4 h-4" />
+            </div>
+            <h4 className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Quality Intelligence</h4>
+          </div>
+          <div className="bg-white border border-gray-100 p-5 rounded-2xl shadow-sm space-y-4">
+             <div className="space-y-1">
+                <p className="text-[11px] font-bold uppercase text-gray-400 ml-1">Testing Paradigm</p>
+                <p className="text-xs text-gray-500 font-medium ml-1">Select the coverage level for the generated code.</p>
+             </div>
+             <Select 
+                value={config.features.tests}
+                onChange={e => handleSelectChange('tests', e.target.value)}
+                options={[
+                  { value: 'none', label: 'Mock Testing only' },
+                  { value: 'unit', label: 'Unit Coverage (JUnit + Mockito)' },
+                  { value: 'integration', label: 'Full E2E (Testcontainers)' },
+                  { value: 'both', label: 'Hybrid Coverage (Balanced)' }
+                ]}
+              />
+          </div>
+        </section>
       </div>
+    </div>
+  );
+}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card>
-          <CardContent className="p-5 space-y-4">
-            <h4 className="font-medium text-gray-900 border-b pb-2">Security</h4>
-            <Select 
-              value={config.features.security}
-              onChange={e => handleSelectChange('security', e.target.value)}
-              options={[
-                { value: 'none', label: 'None' },
-                { value: 'jwt', label: 'JWT (Stateless)' },
-                { value: 'oauth2', label: 'OAuth2 Resource Server' },
-                { value: 'session', label: 'Session based (Stateful)' }
-              ]}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5 space-y-4">
-            <h4 className="font-medium text-gray-900 border-b pb-2">Testing</h4>
-            <Select 
-              value={config.features.tests}
-              onChange={e => handleSelectChange('tests', e.target.value)}
-              options={[
-                { value: 'none', label: 'None' },
-                { value: 'unit', label: 'Unit Tests (JUnit + Mockito)' },
-                { value: 'integration', label: 'Integration Tests (Testcontainers)' },
-                { value: 'both', label: 'Both (Unit + Integration)' }
-              ]}
-            />
-          </CardContent>
-        </Card>
+function FeatureCard({ title, desc, icon, checked, onChange }: { title: string, desc: string, icon: React.ReactNode, checked: boolean, onChange: () => void }) {
+  return (
+    <div 
+      className={`group cursor-pointer p-5 rounded-2xl border transition-all duration-300 relative overflow-hidden ${
+        checked ? 'bg-blue-50/20 border-blue-100 shadow-sm' : 'bg-white border-gray-100 hover:border-gray-200 hover:shadow-xs'
+      }`}
+      onClick={onChange}
+    >
+      <div className="flex items-start gap-4 relative z-10">
+        <div className={`p-3 rounded-xl transition-colors ${checked ? 'bg-white text-blue-600 shadow-sm' : 'bg-gray-50 text-gray-400 group-hover:bg-gray-100'}`}>
+          {icon}
+        </div>
+        <div className="flex-1 space-y-0.5">
+          <h5 className={`text-sm font-bold tracking-tight transition-colors ${checked ? 'text-blue-700' : 'text-gray-900'}`}>{title}</h5>
+          <p className="text-[11px] text-gray-500 font-medium leading-relaxed">{desc}</p>
+        </div>
+        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
+          checked ? 'bg-blue-600 border-blue-600' : 'bg-white border-gray-200'
+        }`}>
+          {checked && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+        </div>
       </div>
+      {checked && (
+        <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 blur-3xl -mr-12 -mt-12 rounded-full" />
+      )}
     </div>
   );
 }

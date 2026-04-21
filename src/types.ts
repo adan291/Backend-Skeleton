@@ -22,6 +22,8 @@ export type ProjectConfig = {
     security: string;
     swagger: boolean;
     tests: string;
+    springAi: boolean;
+    dockerCompose: boolean;
   };
 };
 
@@ -46,6 +48,7 @@ export type Field = {
   minLength: number | null;
   maxLength: number | null;
   notEmpty: boolean;
+  pattern?: string;
   defaultValue?: string;
   customEnumValues?: string; // Comma-separated list of enum values
 };
@@ -113,5 +116,7 @@ export const defaultProjectConfig: ProjectConfig = {
     security: 'none',
     swagger: true,
     tests: 'unit',
+    springAi: false,
+    dockerCompose: true,
   },
 };
