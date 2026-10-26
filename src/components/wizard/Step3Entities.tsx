@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { ProjectConfig, Entity, Field, Relation } from '../../types';
+import { identifierError } from '../../../shared/naming';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
@@ -96,17 +97,10 @@ export function Step3Entities({ config, updateConfig }: Props) {
 
   const updateEntity = useCallback((id: string, updates: Partial<Entity>) => {
     updateConfig(prev => {
-      let refinedUpdates = { ...updates };
-      if (refinedUpdates.name !== undefined) {
-         let newName = refinedUpdates.name.replace(/[^a-zA-Z0-9]/g, '');
-         if (newName.length > 0) {
-           newName = newName.charAt(0).toUpperCase() + newName.slice(1);
-         }
-         refinedUpdates.name = newName;
-      }
+      // El nombre se guarda tal cual; la validación (shared/naming) muestra el error.
       return {
         ...prev,
-        entities: prev.entities.map(e => e.id === id ? { ...e, ...refinedUpdates } : e)
+        entities: prev.entities.map(e => e.id === id ? { ...e, ...updates } : e)
       };
     });
   }, [updateConfig]);
@@ -275,6 +269,8 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
                             value={entity.name} 
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ name: e.target.value })} 
                             className="font-bold tracking-tight"
+                            id={`entity-name-${entity.id}`}
+                            error={identifierError(entity.name, 'El nombre de la entidad') ?? undefined}
                         />
                         <div className="grid grid-cols-2 gap-3">
                             <Checkbox 
@@ -334,13 +330,6 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
                       field={field} 
                       onUpdate={(updates: any) => {
                         const nextFields = [...entity.fields];
-                        if (updates.name !== undefined && field.name !== 'id') {
-                           let newName = updates.name.replace(/[^a-zA-Z0-9]/g, '');
-                           if (newName.length > 0) {
-                             newName = newName.charAt(0).toLowerCase() + newName.slice(1);
-                           }
-                           updates.name = newName;
-                        }
                         nextFields[fIndex] = { ...field, ...updates };
                         onUpdate({ fields: nextFields });
                       }}
@@ -404,6 +393,9 @@ const FieldRow = React.memo(({ field, onUpdate, onRemove }: any) => {
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ name: e.target.value })} 
           className="h-10 text-xs font-mono font-bold"
           disabled={field.name === 'id'}
+          id={`field-name-${field.id}`}
+          aria-label="Nombre del campo"
+          error={identifierError(field.name, 'El campo') ?? undefined}
         />
       </div>
       <div className="col-span-3">

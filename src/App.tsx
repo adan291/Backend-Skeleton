@@ -1,11 +1,12 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, Suspense, lazy } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ProjectConfig } from './types';
 import { Step1Project } from './components/wizard/Step1Project';
 import { Step2Architecture } from './components/wizard/Step2Architecture';
 import { Step3Entities } from './components/wizard/Step3Entities';
 import { Step4Features } from './components/wizard/Step4Features';
-import { Step5Result } from './components/wizard/Step5Result';
+// Step5 arrastra el generador local y jszip: se carga solo al llegar al paso 5.
+const Step5Result = lazy(() => import('./components/wizard/Step5Result').then(m => ({ default: m.Step5Result })));
 import { EntityDiagram, EntityDiagramModal } from './components/dashboard/EntityDiagram';
 import { Button } from './components/ui/Button';
 import { ActivityLog } from './components/dashboard/ActivityLog';
@@ -283,7 +284,11 @@ export default function App() {
                 {currentStep === 2 && <Step2Architecture config={config} updateConfig={updateConfig} />}
                 {currentStep === 3 && <Step3Entities config={config} updateConfig={updateConfig} />}
                 {currentStep === 4 && <Step4Features config={config} updateConfig={updateConfig} />}
-                {currentStep === 5 && <Step5Result config={config} />}
+                {currentStep === 5 && (
+                  <Suspense fallback={<p className="text-sm text-slate-500 dark:text-slate-400">Cargando…</p>}>
+                    <Step5Result config={config} />
+                  </Suspense>
+                )}
               </motion.div>
             </AnimatePresence>
           </div>

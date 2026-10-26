@@ -1,8 +1,25 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import mermaid from 'mermaid';
 import { AnimatePresence, motion } from 'motion/react';
 import { ProjectConfig } from '../../types';
+import { buildErDiagram, renderMermaid } from '../../lib/mermaid';
 import { Network, Maximize2, Minimize2, X, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+
+const SIDEBAR_THEME = {
+  fontFamily: 'JetBrains Mono',
+  primaryColor: '#f8fafc',
+  primaryTextColor: '#0f172a',
+  primaryBorderColor: '#e2e8f0',
+  lineColor: '#94a3b8',
+  secondaryColor: '#f1f5f9',
+  tertiaryColor: '#fff',
+};
+
+const MODAL_THEME = {
+  ...SIDEBAR_THEME,
+  fontSize: '14px',
+  primaryBorderColor: '#cbd5e1',
+  lineColor: '#64748b',
+};
 
 interface Props {
   config: ProjectConfig;
@@ -16,66 +33,16 @@ export function EntityDiagram({ config, expanded = false, onToggleExpand }: Prop
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
-    mermaid.initialize({ 
-      startOnLoad: false, 
-      theme: 'base',
-      themeVariables: {
-        fontFamily: 'JetBrains Mono',
-        primaryColor: '#f8fafc',
-        primaryTextColor: '#0f172a',
-        primaryBorderColor: '#e2e8f0',
-        lineColor: '#94a3b8',
-        secondaryColor: '#f1f5f9',
-        tertiaryColor: '#fff'
-      }
-    });
-  }, []);
-
-  useEffect(() => {
-    const generateDiagram = async () => {
-      if (config.entities.length === 0) {
-        setSvgContent('');
-        return;
-      }
-
-      let diagram = 'erDiagram\n';
-
-      // Define relations
-      config.entities.forEach(entity => {
-        entity.relations.forEach(rel => {
-          let relationship = '||--o|'; // default fallback
-          switch (rel.type) {
-            case 'OneToMany': relationship = '||--o{'; break;
-            case 'ManyToOne': relationship = '}o--||'; break;
-            case 'ManyToMany': relationship = '}o--o{'; break;
-            case 'OneToOne': relationship = '||--||'; break;
-          }
-          if (rel.targetEntity) {
-            diagram += `  ${entity.name} ${relationship} ${rel.targetEntity} : "${rel.type}"\n`;
-          }
-        });
-      });
-
-      // Define attributes
-      config.entities.forEach(entity => {
-        diagram += `  ${entity.name} {\n`;
-        entity.fields.forEach(field => {
-          const pType = field.type.length > 15 ? field.type.substring(0, 15) : field.type;
-          diagram += `    ${pType} ${field.name}\n`;
-        });
-        diagram += `  }\n`;
-      });
-
-      try {
-        const id = 'mermaid-diagram-' + Math.random().toString(36).substring(7);
-        const { svg } = await mermaid.render(id, diagram);
-        setSvgContent(svg);
-      } catch (err) {
-        console.error('Mermaid render failed', err);
-      }
-    };
-
-    generateDiagram();
+    let cancelled = false;
+    if (config.entities.length === 0) {
+      setSvgContent('');
+      return;
+    }
+    renderMermaid('mermaid-diagram', buildErDiagram(config), SIDEBAR_THEME)
+      .then(svg => { if (!cancelled) setSvgContent(svg); })
+      .catch(err => console.error('Mermaid render failed', err));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config.entities]);
 
   const handleZoomIn = useCallback(() => setZoom(z => Math.min(z + 0.25, 3)), []);
@@ -127,63 +94,16 @@ export function EntityDiagramModal({ config, isOpen, onClose }: { config: Projec
       return;
     }
 
-    mermaid.initialize({ 
-      startOnLoad: false, 
-      theme: 'base',
-      themeVariables: {
-        fontFamily: 'JetBrains Mono',
-        fontSize: '14px',
-        primaryColor: '#f8fafc',
-        primaryTextColor: '#0f172a',
-        primaryBorderColor: '#cbd5e1',
-        lineColor: '#64748b',
-        secondaryColor: '#f1f5f9',
-        tertiaryColor: '#fff'
-      }
-    });
-
-    const generateDiagram = async () => {
-      if (config.entities.length === 0) {
-        setSvgContent('');
-        return;
-      }
-
-      let diagram = 'erDiagram\n';
-
-      config.entities.forEach(entity => {
-        entity.relations.forEach(rel => {
-          let relationship = '||--o|';
-          switch (rel.type) {
-            case 'OneToMany': relationship = '||--o{'; break;
-            case 'ManyToOne': relationship = '}o--||'; break;
-            case 'ManyToMany': relationship = '}o--o{'; break;
-            case 'OneToOne': relationship = '||--||'; break;
-          }
-          if (rel.targetEntity) {
-            diagram += `  ${entity.name} ${relationship} ${rel.targetEntity} : "${rel.type}"\n`;
-          }
-        });
-      });
-
-      config.entities.forEach(entity => {
-        diagram += `  ${entity.name} {\n`;
-        entity.fields.forEach(field => {
-          const pType = field.type.length > 15 ? field.type.substring(0, 15) : field.type;
-          diagram += `    ${pType} ${field.name}\n`;
-        });
-        diagram += `  }\n`;
-      });
-
-      try {
-        const id = 'mermaid-modal-' + Math.random().toString(36).substring(7);
-        const { svg } = await mermaid.render(id, diagram);
-        setSvgContent(svg);
-      } catch (err) {
-        console.error('Mermaid render failed', err);
-      }
-    };
-
-    generateDiagram();
+    let cancelled = false;
+    if (config.entities.length === 0) {
+      setSvgContent('');
+      return;
+    }
+    renderMermaid('mermaid-modal', buildErDiagram(config), MODAL_THEME)
+      .then(svg => { if (!cancelled) setSvgContent(svg); })
+      .catch(err => console.error('Mermaid render failed', err));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, config.entities]);
 
   // Close on Escape key
