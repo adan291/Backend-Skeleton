@@ -67,7 +67,8 @@ export function createApp(deps: AppDeps) {
       probe('generator', `${cfg.generatorUrl}/api/v1/health`),
       probe('relations', `${cfg.relationsUrl}/api/v1/health`),
       probe('checker', `${cfg.checkerUrl}/status`),
-      probe('reviewer', `${cfg.reviewerUrl}/health`),
+      // /api/status es el único endpoint de DiscordIA que no exige el token
+      probe('reviewer', `${cfg.reviewerUrl}/api/status`),
     ]);
     if (reviewer.status === 'up' && !cfg.reviewerApiKey) reviewer.detail = 'sin REVIEWER_API_KEY: la revisión se omitirá';
     const body: FactoryHealth = { generator, relations, checker, reviewer };

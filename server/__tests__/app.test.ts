@@ -103,7 +103,7 @@ describe('GET /factory/health', () => {
       [`GET ${G}/api/v1/health`]: () => json({ status: 'UP' }),
       [`GET ${R}/api/v1/health`]: () => json({ status: 'ok', mlAvailable: true }),
       [`GET ${C}/status`]: () => json({ running: false, queue: [], ok: true }),
-      [`GET ${V}/health`]: () => json({ ok: true }),
+      [`GET ${V}/api/status`]: () => json({ status: 'ok', mode: 'api-only' }),
     }));
     const res = await request(app).get('/factory/health').expect(200);
     expect(res.body.generator.status).toBe('up');
