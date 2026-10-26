@@ -349,7 +349,9 @@ export default function App() {
                   
                   <div className="bg-white dark:bg-slate-800/50 rounded-xl p-3 border border-slate-100 dark:border-slate-700">
                     <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 tracking-wide block mb-1">Java</span>
-                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400">17+</span>
+                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400">
+                      {config.features.dtoStyle === 'VALUE_RECORD' ? '28 (preview)' : (config.project.javaVersion || '25')}
+                    </span>
                   </div>
                   
                   <div className="bg-white dark:bg-slate-800/50 rounded-xl p-3 border border-slate-100 dark:border-slate-700">

@@ -2,6 +2,8 @@ import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ProjectConfig, Entity, Field, Relation } from '../../types';
 import { identifierError } from '../../../shared/naming';
+import { RelationSuggestions } from './RelationSuggestions';
+import { relationFieldName } from '../../../shared/mapping';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
@@ -158,6 +160,8 @@ export function Step3Entities({ config, updateConfig }: Props) {
            </Button>
         </div>
       </div>
+
+      <RelationSuggestions config={config} updateConfig={updateConfig} />
 
       <div className="grid grid-cols-1 gap-6">
         <AnimatePresence mode="popLayout">
@@ -508,10 +512,15 @@ const RelationRow = React.memo(({ relation, allEntities, onUpdate, onRemove }: a
         />
       </div>
       <div className="col-span-4">
-        <div className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 flex items-center gap-3">
-             <div className="w-6 h-6 rounded bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-500 dark:text-blue-400 uppercase text-[8px] font-bold">FK</div>
-             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-tight">AUTO MANAGED</p>
-        </div>
+        <Input
+          label="Atributo"
+          id={`relation-field-${relation.id}`}
+          value={relation.fieldName ?? ''}
+          placeholder={relation.targetEntity ? relationFieldName({ ...relation, fieldName: undefined }) : 'automático'}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ fieldName: e.target.value || undefined })}
+          className="h-10 text-[10px] font-mono"
+          error={relation.fieldName ? identifierError(relation.fieldName, 'El atributo') ?? undefined : undefined}
+        />
       </div>
       <div className="col-span-1 flex justify-end">
         <Button variant="outline" size="sm" onClick={onRemove} className="h-8 w-8 p-0 text-slate-300 dark:text-slate-600 hover:text-red-500 border-0 bg-transparent opacity-0 group-hover/rel:opacity-100 transition-all" aria-label="Remove relationship">

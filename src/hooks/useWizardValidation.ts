@@ -51,6 +51,9 @@ export function useWizardValidation(config: ProjectConfig, currentStep: number) 
         entity.relations.forEach((rel, rIdx) => {
           if (!rel.targetEntity) {
             errs[`entity_${idx}_rel_${rIdx}`] = 'Target entity is required';
+          } else if (rel.fieldName) {
+            const relErr = identifierError(rel.fieldName, `${entity.name}: el atributo de relación`);
+            if (relErr) errs[`entity_${idx}_rel_${rIdx}`] = relErr;
           }
         });
       });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ProjectConfig } from '../../types';
 import { Select } from '../ui/Select';
-import { Globe, Shield, Cpu, Box, Terminal, Zap, Bug, Layers, Activity, Clock } from 'lucide-react';
+import { Globe, Shield, Cpu, Box, Terminal, Zap, Bug, Layers, Activity, Clock, Coffee } from 'lucide-react';
 
 type Props = {
   config: ProjectConfig;
@@ -9,6 +9,7 @@ type Props = {
 };
 
 export function Step4Features({ config, updateConfig }: Props) {
+  const dtoStyle = config.features.dtoStyle ?? 'CLASS';
   const toggleFeature = (feature: keyof ProjectConfig['features']) => {
     updateConfig(prev => ({
       ...prev,
@@ -160,6 +161,42 @@ export function Step4Features({ config, updateConfig }: Props) {
                   { value: 'both', label: 'Hybrid Coverage (Balanced)' }
                 ]}
               />
+          </div>
+        </section>
+
+        {/* Group: Java y DTOs (generación vía API) */}
+        <section className="space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500">
+              <Coffee className="w-4 h-4" />
+            </div>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Java y DTOs</h4>
+          </div>
+          <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 p-5 rounded-2xl shadow-sm space-y-4">
+            <Select
+              id="dto-style"
+              label="Estilo de DTO"
+              value={dtoStyle}
+              onChange={e => handleSelectChange('dtoStyle', e.target.value)}
+              options={[
+                { value: 'CLASS', label: 'Clase' },
+                { value: 'RECORD', label: 'Record' },
+                { value: 'VALUE_RECORD', label: 'Value record (Valhalla, JDK 28 preview)' },
+              ]}
+            />
+            <Select
+              id="java-version"
+              label="Versión de Java"
+              value={dtoStyle === 'VALUE_RECORD' ? '28' : (config.project.javaVersion || '25')}
+              disabled={dtoStyle === 'VALUE_RECORD'}
+              onChange={e => updateConfig(prev => ({ ...prev, project: { ...prev.project, javaVersion: e.target.value } }))}
+              options={dtoStyle === 'VALUE_RECORD'
+                ? [{ value: '28', label: 'JDK 28 (preview, --enable-preview)' }]
+                : [{ value: '25', label: 'Java 25 LTS' }, { value: '21', label: 'Java 21 LTS' }]}
+            />
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Solo afecta a la generación vía API. Value record exige JDK 28 con --enable-preview; las entidades JPA siguen siendo clases.
+            </p>
           </div>
         </section>
       </div>
