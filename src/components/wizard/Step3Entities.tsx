@@ -1,12 +1,11 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ProjectConfig, Entity, Field, Relation } from '../../types';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { Checkbox } from '../ui/Checkbox';
-import { Card, CardContent } from '../ui/Card';
-import { Plus, Trash2, ChevronDown, Database, Box, Link2, Settings2, Sparkles, Layers, Search, Code2 } from 'lucide-react';
+import { Plus, Trash2, ChevronDown, Database, Box, Link2, Settings2, Layers, Search, Code2 } from 'lucide-react';
 
 type Props = {
   config: ProjectConfig;
@@ -84,15 +83,12 @@ export function Step3Entities({ config, updateConfig }: Props) {
     updateConfig(prev => {
       const entityToRemove = prev.entities.find(e => e.id === id);
       const entityName = entityToRemove?.name || '';
-      
-      // Filter out the entity itself, and also clean up any relations that point to it
       const nextEntities = prev.entities
         .filter(e => e.id !== id)
         .map(e => ({
           ...e,
           relations: e.relations.filter(r => r.targetEntity !== entityName)
         }));
-
       return { ...prev, entities: nextEntities };
     });
     if (expandedEntityId === id) setExpandedEntityId(null);
@@ -101,8 +97,6 @@ export function Step3Entities({ config, updateConfig }: Props) {
   const updateEntity = useCallback((id: string, updates: Partial<Entity>) => {
     updateConfig(prev => {
       let refinedUpdates = { ...updates };
-      
-      // Auto-pascal case entity names
       if (refinedUpdates.name !== undefined) {
          let newName = refinedUpdates.name.replace(/[^a-zA-Z0-9]/g, '');
          if (newName.length > 0) {
@@ -110,7 +104,6 @@ export function Step3Entities({ config, updateConfig }: Props) {
          }
          refinedUpdates.name = newName;
       }
-
       return {
         ...prev,
         entities: prev.entities.map(e => e.id === id ? { ...e, ...refinedUpdates } : e)
@@ -124,16 +117,9 @@ export function Step3Entities({ config, updateConfig }: Props) {
       entities: prev.entities.map(e => e.id === entityId ? {
         ...e,
         fields: [...e.fields, { 
-          id: Date.now().toString(), 
-          name: 'newField', 
-          type: 'String', 
-          length: 255, 
-          nullable: true, 
-          unique: false,
-          description: '',
-          minLength: null,
-          maxLength: null,
-          notEmpty: false
+          id: Date.now().toString(), name: 'newField', type: 'String', 
+          length: 255, nullable: true, unique: false, description: '',
+          minLength: null, maxLength: null, notEmpty: false
         }]
       } : e)
     }));
@@ -151,29 +137,29 @@ export function Step3Entities({ config, updateConfig }: Props) {
 
   return (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-8 duration-700 pb-12">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-gray-50 pb-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-slate-100 dark:border-slate-800 pb-8">
         <div>
-          <h3 className="text-xl font-bold tracking-tight text-gray-900">Domain Modeler</h3>
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mt-1">Design your JPA entities and relationship graph</p>
+          <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Domain Modeler</h3>
+          <p className="text-xs text-slate-400 dark:text-slate-500 font-medium uppercase tracking-widest mt-1">Design your JPA entities and relationship graph</p>
         </div>
         <div className="flex gap-2">
            <div className="relative group/tpl">
-              <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-3 py-1 bg-gray-900 text-white text-[10px] rounded opacity-0 group-hover/tpl:opacity-100 transition-opacity pointer-events-none font-bold uppercase tracking-widest whitespace-nowrap">
+              <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-3 py-1 bg-slate-900 dark:bg-slate-700 text-white text-[10px] rounded opacity-0 group-hover/tpl:opacity-100 transition-opacity pointer-events-none font-bold uppercase tracking-widest whitespace-nowrap">
                 Quick Start Templates
               </div>
-              <div className="flex gap-1 p-1 bg-gray-100 rounded-xl border border-gray-200">
+              <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
                 {Object.keys(ENTITY_TEMPLATES).map(name => (
                   <button
                     key={name}
                     onClick={() => addTemplate(name)}
-                    className="px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-tight hover:bg-white hover:shadow-sm transition-all text-gray-600 hover:text-blue-600"
+                    className="px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-tight hover:bg-white dark:hover:bg-slate-700 hover:shadow-sm transition-all text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
                   >
                     + {name}
                   </button>
                 ))}
               </div>
            </div>
-           <Button onClick={addEntity} className="bg-blue-600 hover:bg-blue-700 h-10 px-5 rounded-xl shadow-lg shadow-blue-100">
+           <Button onClick={addEntity} className="bg-blue-600 hover:bg-blue-700 h-10 px-5 rounded-xl shadow-lg shadow-blue-200 dark:shadow-blue-900/30">
              <Plus className="w-4 h-4 mr-2" /> <span className="font-bold">New Entity</span>
            </Button>
         </div>
@@ -185,13 +171,13 @@ export function Step3Entities({ config, updateConfig }: Props) {
             <motion.div 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }}
-              className="flex flex-col items-center justify-center py-24 border border-dashed border-gray-200 rounded-3xl bg-gray-50/50"
+              className="flex flex-col items-center justify-center py-24 border border-dashed border-slate-200 dark:border-slate-700 rounded-3xl bg-slate-50/50 dark:bg-slate-800/30"
             >
-              <div className="w-16 h-16 bg-white rounded-2xl shadow-sm flex items-center justify-center text-gray-300 mb-4 border border-gray-100">
+              <div className="w-16 h-16 bg-white dark:bg-slate-800 rounded-2xl shadow-sm flex items-center justify-center text-slate-300 dark:text-slate-600 mb-4 border border-slate-100 dark:border-slate-700">
                  <Database className="w-8 h-8" />
               </div>
-              <p className="text-gray-400 font-bold text-sm tracking-tight">System Registry Empty</p>
-              <p className="text-[10px] text-gray-400 font-bold uppercase mt-1 tracking-widest">Awaiting Domain Initialization</p>
+              <p className="text-slate-400 dark:text-slate-500 font-bold text-sm tracking-tight">System Registry Empty</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500 font-bold uppercase mt-1 tracking-widest">Awaiting Domain Initialization</p>
             </motion.div>
           ) : (
             config.entities.map((entity, index) => (
@@ -202,7 +188,7 @@ export function Step3Entities({ config, updateConfig }: Props) {
                 isExpanded={expandedEntityId === entity.id}
                 onToggle={() => setExpandedEntityId(expandedEntityId === entity.id ? null : entity.id)}
                 onRemove={() => removeEntity(entity.id)}
-                onUpdate={updates => updateEntity(entity.id, updates)}
+                onUpdate={(updates: Partial<Entity>) => updateEntity(entity.id, updates)}
                 allEntities={config.entities}
                 onAddField={() => addField(entity.id)}
                 onAddRelation={() => addRelation(entity.id)}
@@ -223,29 +209,35 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.98 }}
       className={`rounded-[2rem] border transition-all duration-500 overflow-hidden ${
-        isExpanded ? 'bg-white border-blue-200 ring-8 ring-blue-50/30 shadow-industrial' : 'bg-white border-gray-100 hover:border-gray-200 shadow-sm'
+        isExpanded 
+          ? 'bg-white dark:bg-slate-800 border-blue-200 dark:border-blue-700 ring-8 ring-blue-50/30 dark:ring-blue-900/10 shadow-industrial' 
+          : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 shadow-sm'
       }`}
     >
       <div 
-        className={`px-8 py-6 flex items-center justify-between cursor-pointer group ${isExpanded ? 'border-b border-gray-50 bg-gray-50/10' : ''}`}
+        className={`px-8 py-6 flex items-center justify-between cursor-pointer group ${isExpanded ? 'border-b border-slate-50 dark:border-slate-700 bg-slate-50/10 dark:bg-slate-900/30' : ''}`}
         onClick={onToggle}
+        role="button"
+        aria-expanded={isExpanded}
+        tabIndex={0}
+        onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
       >
         <div className="flex items-center gap-6">
            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-sm border border-white/10 ${
-             isExpanded ? 'bg-brand text-white rotate-6' : 'bg-gray-50 text-gray-400 group-hover:bg-blue-50 group-hover:text-blue-500'
+             isExpanded ? 'bg-brand dark:bg-blue-600 text-white rotate-6' : 'bg-slate-50 dark:bg-slate-700 text-slate-400 dark:text-slate-500 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 group-hover:text-blue-500'
            }`}>
              <Box className="w-6 h-6" />
            </div>
            <div>
              <div className="flex items-center gap-3">
-                <span className="text-[10px] font-black text-gray-300 font-mono tracking-widest">REG_0{index + 1}</span>
-                <h4 className="text-base font-black tracking-tight text-gray-900 group-hover:text-blue-600 transition-colors uppercase leading-none">{entity.name}</h4>
+                <span className="text-[10px] font-black text-slate-300 dark:text-slate-600 font-mono tracking-widest">REG_0{index + 1}</span>
+                <h4 className="text-base font-black tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors uppercase leading-none">{entity.name}</h4>
              </div>
              <div className="flex gap-5 mt-1.5 opacity-60">
-                <span className="text-[9px] text-gray-500 font-black uppercase tracking-[0.1em] flex items-center gap-1.5">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
                   <Layers className="w-3 h-3" /> {entity.fields.length} ATTR
                 </span>
-                <span className="text-[9px] text-gray-500 font-black uppercase tracking-[0.1em] flex items-center gap-1.5">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
                   <Link2 className="w-3 h-3" /> {entity.relations.length} LINKS
                 </span>
              </div>
@@ -253,11 +245,11 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
         </div>
         <div className="flex items-center gap-4">
            {isExpanded ? (
-              <Button size="sm" variant="outline" className="h-8 w-8 p-0 rounded-lg text-red-400 border-red-50 hover:bg-red-50 hover:text-red-600" onClick={(e) => { e.stopPropagation(); onRemove(); }}>
+              <Button size="sm" variant="danger" className="h-8 w-8 p-0 rounded-lg" onClick={(e: React.MouseEvent) => { e.stopPropagation(); onRemove(); }} aria-label={`Delete entity ${entity.name}`}>
                 <Trash2 className="w-4 h-4" />
               </Button>
            ) : (
-              <ChevronDown className="w-5 h-5 text-gray-300 group-hover:text-gray-400 transition-colors" />
+              <ChevronDown className="w-5 h-5 text-slate-300 dark:text-slate-600 group-hover:text-slate-400 dark:group-hover:text-slate-500 transition-colors" />
            )}
         </div>
       </div>
@@ -272,17 +264,16 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
           >
             <div className="p-8 space-y-10">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
-                  {/* Identity settings */}
                   <section className="space-y-6">
-                    <div className="flex items-center gap-2.5 border-b border-gray-50 pb-4">
-                        <Settings2 className="w-4 h-4 text-gray-400" />
-                        <h5 className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Class Registry</h5>
+                    <div className="flex items-center gap-2.5 border-b border-slate-50 dark:border-slate-700 pb-4">
+                        <Settings2 className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                        <h5 className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Class Registry</h5>
                     </div>
                     <div className="space-y-6">
                         <Input 
                             label="Entity Class Name" 
                             value={entity.name} 
-                            onChange={e => onUpdate({ name: e.target.value })} 
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ name: e.target.value })} 
                             className="font-bold tracking-tight"
                         />
                         <div className="grid grid-cols-2 gap-3">
@@ -300,16 +291,15 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
                     </div>
                   </section>
                   
-                  {/* Visual Preview / Info */}
-                  <div className="bg-gray-50 rounded-2xl border border-gray-100 p-6 space-y-4">
+                  <div className="bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-700 p-6 space-y-4">
                       <div className="flex items-center gap-2">
                           <Code2 className="w-4 h-4 text-blue-500" />
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">JPA Mapping Preview</span>
+                          <span className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">JPA Mapping Preview</span>
                       </div>
-                      <div className="font-mono text-[10px] space-y-1 text-gray-600 bg-white p-4 rounded-xl border border-gray-100 shadow-inner">
-                          <p className="text-purple-600">@Entity</p>
-                          <p className="text-purple-600">@Table(name = "{entity.name?.toLowerCase() || '...'}")</p>
-                          <p><span className="text-blue-600">public class</span> {entity.name || '...'} &#123;</p>
+                      <div className="font-mono text-[10px] space-y-1 text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-100 dark:border-slate-700 shadow-inner">
+                          <p className="text-purple-600 dark:text-purple-400">@Entity</p>
+                          <p className="text-purple-600 dark:text-purple-400">@Table(name = "{entity.name?.toLowerCase() || '...'}")</p>
+                          <p><span className="text-blue-600 dark:text-blue-400">public class</span> {entity.name || '...'} &#123;</p>
                           <div className="pl-4 opacity-40">
                               <p>@Id @GeneratedValue</p>
                               <p>private Long id;</p>
@@ -321,22 +311,22 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
               </div>
 
               <section className="space-y-6">
-                <div className="flex items-center justify-between border-b border-gray-50 pb-4">
+                <div className="flex items-center justify-between border-b border-slate-50 dark:border-slate-700 pb-4">
                    <div className="flex items-center gap-2.5">
-                      <Layers className="w-4 h-4 text-gray-400" />
-                      <h5 className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Schema Attributes</h5>
+                      <Layers className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                      <h5 className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Schema Attributes</h5>
                    </div>
-                   <Button size="sm" variant="outline" onClick={onAddField} className="h-7 px-3 text-[10px] border-gray-100 rounded-lg bg-white shadow-sm hover:blue-50 hover:text-blue-600 transition-all">
+                   <Button size="sm" variant="outline" onClick={onAddField} className="h-7 px-3 text-[10px] rounded-lg shadow-sm hover:text-blue-600 dark:hover:text-blue-400 transition-all">
                      <Plus className="w-3 h-3 mr-1" /> Add Attribute
                    </Button>
                 </div>
                 
                 <div className="space-y-3">
-                  <div className="grid grid-cols-12 gap-4 px-4 py-2 border-b border-gray-50">
-                    <div className="col-span-4 text-[9px] font-bold text-gray-400 uppercase tracking-widest italic font-serif opacity-70">Field Component</div>
-                    <div className="col-span-3 text-[9px] font-bold text-gray-400 uppercase tracking-widest italic font-serif opacity-70">Data Type</div>
-                    <div className="col-span-2 text-[9px] font-bold text-gray-400 uppercase tracking-widest italic font-serif text-center opacity-70">Flags</div>
-                    <div className="col-span-2 text-[9px] font-bold text-gray-400 uppercase tracking-widest italic font-serif text-center opacity-70">Precision</div>
+                  <div className="grid grid-cols-12 gap-4 px-4 py-2 border-b border-slate-50 dark:border-slate-700">
+                    <div className="col-span-4 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Field</div>
+                    <div className="col-span-3 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Type</div>
+                    <div className="col-span-2 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide text-center">Flags</div>
+                    <div className="col-span-2 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide text-center">Options</div>
                   </div>
                   {entity.fields.map((field: Field, fIndex: number) => (
                     <FieldRow 
@@ -344,8 +334,6 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
                       field={field} 
                       onUpdate={(updates: any) => {
                         const nextFields = [...entity.fields];
-                        
-                        // Enforce camelCase and alphanumeric for field names (except 'id')
                         if (updates.name !== undefined && field.name !== 'id') {
                            let newName = updates.name.replace(/[^a-zA-Z0-9]/g, '');
                            if (newName.length > 0) {
@@ -353,7 +341,6 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
                            }
                            updates.name = newName;
                         }
-
                         nextFields[fIndex] = { ...field, ...updates };
                         onUpdate({ fields: nextFields });
                       }}
@@ -366,19 +353,19 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
               </section>
 
               <section className="space-y-6">
-                <div className="flex items-center justify-between border-b border-gray-50 pb-4">
+                <div className="flex items-center justify-between border-b border-slate-50 dark:border-slate-700 pb-4">
                    <div className="flex items-center gap-2.5">
-                      <Link2 className="w-4 h-4 text-gray-400" />
-                      <h5 className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Structural Links</h5>
+                      <Link2 className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+                      <h5 className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Structural Links</h5>
                    </div>
-                   <Button size="sm" variant="outline" onClick={onAddRelation} className="h-7 px-3 text-[10px] border-gray-100 rounded-lg bg-white shadow-sm transition-all">
+                   <Button size="sm" variant="outline" onClick={onAddRelation} className="h-7 px-3 text-[10px] rounded-lg shadow-sm transition-all">
                      <Plus className="w-3 h-3 mr-1" /> Establish Link
                    </Button>
                 </div>
 
                 {entity.relations.length === 0 ? (
-                  <div className="bg-gray-50/50 p-8 rounded-3xl border-2 border-dashed border-gray-100 text-center">
-                    <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider italic">Network Graph Isolated</p>
+                  <div className="bg-slate-50/50 dark:bg-slate-900/30 p-8 rounded-3xl border-2 border-dashed border-slate-100 dark:border-slate-700 text-center">
+                    <p className="text-xs text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider italic">Network Graph Isolated</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-3">
@@ -410,20 +397,20 @@ function EntityCard({ entity, index, isExpanded, onToggle, onRemove, onUpdate, a
 
 const FieldRow = React.memo(({ field, onUpdate, onRemove }: any) => {
   return (
-    <div className="grid grid-cols-12 gap-4 items-center group/row p-2 hover:bg-gray-50/50 rounded-xl transition-all border border-transparent hover:border-gray-100">
+    <div className="grid grid-cols-12 gap-4 items-center group/row p-2 hover:bg-slate-50/50 dark:hover:bg-slate-700/30 rounded-xl transition-all border border-transparent hover:border-slate-100 dark:hover:border-slate-700">
       <div className="col-span-4">
         <Input 
           value={field.name} 
-          onChange={e => onUpdate({ name: e.target.value })} 
-          className="h-10 text-xs font-mono font-bold bg-white"
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ name: e.target.value })} 
+          className="h-10 text-xs font-mono font-bold"
           disabled={field.name === 'id'}
         />
       </div>
       <div className="col-span-3">
         <Select 
           value={field.type} 
-          onChange={e => onUpdate({ type: e.target.value })} 
-          className="h-10 text-[11px] font-bold bg-white"
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onUpdate({ type: e.target.value })} 
+          className="h-10 text-xs font-bold"
           disabled={field.name === 'id'}
           options={[
             { value: 'String', label: 'String' },
@@ -441,11 +428,11 @@ const FieldRow = React.memo(({ field, onUpdate, onRemove }: any) => {
       </div>
       <div className="col-span-2 flex items-center justify-center gap-5">
         <div className="flex flex-col items-center gap-1.5">
-          <span className="text-[8px] font-bold text-gray-400 uppercase tracking-tighter">Unique</span>
+          <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase">Uniq</span>
           <Checkbox checked={field.unique} onChange={() => onUpdate({ unique: !field.unique })} />
         </div>
         <div className="flex flex-col items-center gap-1.5">
-          <span className="text-[8px] font-bold text-gray-400 uppercase tracking-tighter">Empty</span>
+          <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase">Req</span>
           <Checkbox checked={!field.nullable} onChange={() => onUpdate({ nullable: !field.nullable })} />
         </div>
       </div>
@@ -453,22 +440,22 @@ const FieldRow = React.memo(({ field, onUpdate, onRemove }: any) => {
          {field.type === 'String' ? (
             <div className="w-full flex gap-1">
               <div className="w-1/2">
-                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-tighter block text-center mb-1">Max</span>
+                <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase block text-center mb-1">Max</span>
                 <Input 
                   type="number" 
                   value={field.length || ''} 
-                  onChange={e => onUpdate({ length: parseInt(e.target.value) || null })}
-                  className="h-8 w-full text-center text-[10px] font-mono bg-white px-1"
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ length: parseInt(e.target.value) || null })}
+                  className="h-8 w-full text-center text-[10px] font-mono px-1"
                   placeholder="255"
                 />
               </div>
               <div className="w-1/2">
-                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-tighter block text-center mb-1">Regex</span>
+                <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase block text-center mb-1">Regex</span>
                 <Input 
                   type="text" 
                   value={field.pattern || ''} 
-                  onChange={e => onUpdate({ pattern: e.target.value })}
-                  className="h-8 w-full text-center text-[10px] font-mono bg-white px-1"
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ pattern: e.target.value })}
+                  className="h-8 w-full text-center text-[10px] font-mono px-1"
                   placeholder=".*"
                   title="Validation Regex Pattern"
                 />
@@ -476,11 +463,11 @@ const FieldRow = React.memo(({ field, onUpdate, onRemove }: any) => {
             </div>
          ) : field.type === 'Enum' ? (
             <>
-                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-tighter">Values</span>
+                <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase">Values</span>
                 <Input 
                     value={field.customEnumValues || ''} 
-                    onChange={e => onUpdate({ customEnumValues: e.target.value })}
-                    className="h-8 w-full text-[9px] font-mono bg-white"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => onUpdate({ customEnumValues: e.target.value })}
+                    className="h-8 w-full text-[9px] font-mono"
                     placeholder="A,B,C"
                 />
             </>
@@ -490,7 +477,7 @@ const FieldRow = React.memo(({ field, onUpdate, onRemove }: any) => {
       </div>
       <div className="col-span-1 flex justify-end">
         {field.name !== 'id' && (
-            <Button variant="outline" size="sm" onClick={onRemove} className="opacity-0 group-hover/row:opacity-100 h-8 w-8 p-0 text-gray-300 hover:text-red-500 border-0 bg-transparent transition-all">
+            <Button variant="outline" size="sm" onClick={onRemove} className="opacity-0 group-hover/row:opacity-100 h-8 w-8 p-0 text-slate-300 dark:text-slate-600 hover:text-red-500 border-0 bg-transparent transition-all" aria-label={`Remove field ${field.name}`}>
                 <Trash2 className="w-3.5 h-3.5" />
             </Button>
         )}
@@ -501,13 +488,13 @@ const FieldRow = React.memo(({ field, onUpdate, onRemove }: any) => {
 
 const RelationRow = React.memo(({ relation, allEntities, onUpdate, onRemove }: any) => {
   return (
-    <div className="grid grid-cols-12 gap-6 items-center bg-gray-50/50 border border-gray-100 p-5 rounded-2xl group/rel hover:border-gray-200 transition-all">
+    <div className="grid grid-cols-12 gap-6 items-center bg-slate-50/50 dark:bg-slate-900/30 border border-slate-100 dark:border-slate-700 p-5 rounded-2xl group/rel hover:border-slate-200 dark:hover:border-slate-600 transition-all">
       <div className="col-span-3">
         <Select 
           label="Cardinality"
           value={relation.type} 
-          onChange={e => onUpdate({ type: e.target.value })} 
-          className="h-10 text-[10px] font-bold bg-white"
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onUpdate({ type: e.target.value })} 
+          className="h-10 text-[10px] font-bold"
           options={[
             { value: 'ManyToOne', label: 'Many To One (↑)' },
             { value: 'OneToMany', label: 'One To Many (↓)' },
@@ -520,8 +507,8 @@ const RelationRow = React.memo(({ relation, allEntities, onUpdate, onRemove }: a
         <Select 
           label="Target Node"
           value={relation.targetEntity} 
-          onChange={e => onUpdate({ targetEntity: e.target.value })}
-          className="h-10 text-[10px] font-bold bg-white"
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onUpdate({ targetEntity: e.target.value })}
+          className="h-10 text-[10px] font-bold"
           options={[
               { value: '', label: 'Select Endpoint...' },
               ...allEntities.map((e: Entity) => ({ value: e.name, label: e.name.toUpperCase() }))
@@ -529,14 +516,13 @@ const RelationRow = React.memo(({ relation, allEntities, onUpdate, onRemove }: a
         />
       </div>
       <div className="col-span-4">
-        {/* We can add bi-directional toggle or mappedBy field here if needed */}
-        <div className="p-3 bg-white rounded-xl border border-gray-100 flex items-center gap-3">
-             <div className="w-6 h-6 rounded bg-blue-50 flex items-center justify-center text-blue-500 uppercase text-[8px] font-bold">FK</div>
-             <p className="text-[10px] text-gray-500 font-bold uppercase tracking-tight">AUTO MANAGED IDENTIFIER</p>
+        <div className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 flex items-center gap-3">
+             <div className="w-6 h-6 rounded bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-500 dark:text-blue-400 uppercase text-[8px] font-bold">FK</div>
+             <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-tight">AUTO MANAGED</p>
         </div>
       </div>
       <div className="col-span-1 flex justify-end">
-        <Button variant="outline" size="sm" onClick={onRemove} className="h-8 w-8 p-0 text-gray-300 hover:text-red-500 border-0 bg-transparent opacity-0 group-hover/rel:opacity-100 transition-all">
+        <Button variant="outline" size="sm" onClick={onRemove} className="h-8 w-8 p-0 text-slate-300 dark:text-slate-600 hover:text-red-500 border-0 bg-transparent opacity-0 group-hover/rel:opacity-100 transition-all" aria-label="Remove relationship">
           <Trash2 className="w-3.5 h-3.5" />
         </Button>
       </div>

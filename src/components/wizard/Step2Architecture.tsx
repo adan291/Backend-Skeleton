@@ -1,7 +1,6 @@
 import React from 'react';
 import { ProjectConfig } from '../../types';
-import { Card, CardContent } from '../ui/Card';
-import { Layers, Box, Cpu, Share2, Server, Database, Globe, ArrowRight, Hexagon, Component } from 'lucide-react';
+import { Layers, Box, Cpu, Server, Database, Globe, ArrowRight, Hexagon, Component } from 'lucide-react';
 
 type Props = {
   config: ProjectConfig;
@@ -25,20 +24,20 @@ export function Step2Architecture({ config, updateConfig }: Props) {
 
   return (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-8 duration-700 pb-12">
-      <div className="border-b border-gray-50 pb-6">
-        <h3 className="text-xl font-bold tracking-tight text-gray-900">Infrastructure Blueprint</h3>
-        <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mt-1">Select structural pattern and namespace organization</p>
+      <div className="border-b border-slate-100 dark:border-slate-800 pb-6">
+        <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Infrastructure Blueprint</h3>
+        <p className="text-xs text-slate-400 dark:text-slate-500 font-medium uppercase tracking-widest mt-1">Select structural pattern and namespace organization</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-12">
         <div className="space-y-12">
           {/* Architecture Pattern */}
-          <section className="space-y-6">
+          <section className="space-y-6" role="radiogroup" aria-label="Architecture pattern">
              <div className="flex items-center gap-3">
-               <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
+               <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500">
                  <Layers className="w-4 h-4" />
                </div>
-               <h4 className="text-[10px] font-bold uppercase tracking-[0.3em] text-gray-400">Pattern Strategy</h4>
+               <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Pattern Strategy</h4>
              </div>
              
              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -74,12 +73,12 @@ export function Step2Architecture({ config, updateConfig }: Props) {
           </section>
 
           {/* Package Organization */}
-          <section className="space-y-6">
+          <section className="space-y-6" role="radiogroup" aria-label="Package organization">
              <div className="flex items-center gap-3">
-               <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400">
+               <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500">
                  <Cpu className="w-4 h-4" />
                </div>
-               <h4 className="text-[10px] font-bold uppercase tracking-[0.3em] text-gray-400">Namespace Orchestration</h4>
+               <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Namespace Orchestration</h4>
              </div>
              
              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -103,7 +102,7 @@ export function Step2Architecture({ config, updateConfig }: Props) {
         <aside className="space-y-6">
             <div className="flex items-center gap-2 px-1">
                 <Globe className="w-3 h-3 text-blue-500" />
-                <h5 className="text-[9px] font-bold uppercase tracking-widest text-gray-400">Deployment Topology</h5>
+                <h5 className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Deployment Topology</h5>
             </div>
             
             <div className="bg-[#0f172a] rounded-[2rem] p-8 shadow-2xl border border-slate-800 min-h-[400px] flex flex-col items-center justify-center relative overflow-hidden">
@@ -138,15 +137,15 @@ export function Step2Architecture({ config, updateConfig }: Props) {
                              <Box className="w-6 h-6 text-white" />
                          </div>
                       </div>
-                      <p className="text-[10px] text-slate-400 font-mono italic px-4">
+                      <p className="text-xs text-slate-400 font-mono italic px-4">
                         Selected: <span className="text-emerald-400 uppercase tracking-widest">{config.architecture.type}</span>
                       </p>
-                      <p className="text-[9px] text-slate-500 font-medium">Enterprise Blueprint Loaded</p>
+                      <p className="text-xs text-slate-500 font-medium">Enterprise Blueprint Loaded</p>
                    </div>
                 )}
 
                 <div className="mt-12 pt-6 border-t border-slate-800/50 w-full text-center">
-                   <p className="text-[9px] text-slate-500 font-mono uppercase tracking-widest">
+                   <p className="text-xs text-slate-500 font-mono uppercase tracking-widest">
                      {config.architecture.packageOrganization.replace('-', ' ')} mapping initialized
                    </p>
                 </div>
@@ -163,7 +162,7 @@ function Node({ icon, label, color, dotOnly, className = '', glow = '' }: any) {
       <div className={`transition-all duration-500 shadow-industrial ${dotOnly ? 'w-4 h-4 rounded-full' : 'w-12 h-12 rounded-2xl'} flex items-center justify-center text-white border border-white/10 ${color} ${glow}`}>
         {icon}
       </div>
-      {!dotOnly && <span className="text-[9px] font-black text-slate-500 uppercase tracking-tighter whitespace-nowrap">{label}</span>}
+      {!dotOnly && <span className="text-xs font-bold text-slate-500 uppercase tracking-tight whitespace-nowrap">{label}</span>}
     </div>
   );
 }
@@ -172,24 +171,38 @@ function OptionCard({ title, desc, icon, selected, onClick }: any) {
   return (
     <div 
       onClick={onClick}
-      className={`cursor-pointer p-6 rounded-[2rem] border transition-all duration-300 relative overflow-hidden group ${
-        selected ? 'bg-white border-blue-200 shadow-industrial ring-4 ring-blue-50/50' : 'bg-white border-gray-100 hover:border-gray-200 shadow-sm'
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+      role="radio"
+      aria-checked={selected}
+      tabIndex={0}
+      className={`cursor-pointer p-6 rounded-[2rem] border transition-all duration-300 relative overflow-hidden group focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+        selected 
+          ? 'bg-white dark:bg-slate-800 border-blue-200 dark:border-blue-700 shadow-industrial ring-4 ring-blue-50/50 dark:ring-blue-900/20' 
+          : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 shadow-sm'
       }`}
     >
       <div className="flex items-start gap-5 relative z-10">
         {icon && (
-          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-sm ${selected ? 'bg-blue-600 text-white shadow-blue-500/20' : 'bg-gray-50 text-gray-400 group-hover:bg-blue-50 group-hover:text-blue-500'}`}>
+          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-sm ${
+            selected 
+              ? 'bg-blue-600 text-white shadow-blue-500/20' 
+              : 'bg-slate-50 dark:bg-slate-700 text-slate-400 dark:text-slate-500 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 group-hover:text-blue-500'
+          }`}>
             {icon}
           </div>
         )}
         <div className="flex-1 space-y-1">
           <div className="flex items-center justify-between">
-             <h4 className={`text-base font-black tracking-tight transition-colors uppercase ${selected ? 'text-blue-700' : 'text-gray-900 group-hover:text-blue-600'}`}>{title}</h4>
-             <div className={`w-5 h-5 rounded-full border-2 transition-all ${selected ? 'bg-blue-600 border-blue-600' : 'border-gray-200 group-hover:border-blue-200'}`}>
-                {selected && <div className="w-1.5 h-1.5 rounded-full bg-white transition-all transform scale-100 mx-auto mt-1" />}
+             <h4 className={`text-base font-black tracking-tight transition-colors uppercase ${
+               selected ? 'text-blue-700 dark:text-blue-400' : 'text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400'
+             }`}>{title}</h4>
+             <div className={`w-5 h-5 rounded-full border-2 transition-all ${
+               selected ? 'bg-blue-600 border-blue-600' : 'border-slate-200 dark:border-slate-600 group-hover:border-blue-200 dark:group-hover:border-blue-700'
+             }`}>
+                {selected && <div className="w-1.5 h-1.5 rounded-full bg-white mx-auto mt-1" />}
              </div>
           </div>
-          <p className="text-[11px] text-gray-500 leading-relaxed font-medium">{desc}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-medium">{desc}</p>
         </div>
       </div>
       {selected && (
