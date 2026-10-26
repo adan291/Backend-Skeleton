@@ -170,10 +170,16 @@ export class JobManager {
       steps.review.status = 'running';
       this.touch(rec);
       try {
-        const javaVersion = input.config.features.dtoStyle === 'VALUE_RECORD' ? '28' : (input.config.project.javaVersion || '25');
+        const valueRecords = input.config.features.dtoStyle === 'VALUE_RECORD';
+        const javaVersion = valueRecords ? '28' : (input.config.project.javaVersion || '25');
+        const stack = [`Java ${javaVersion}`, `Spring Boot ${input.config.project.springBootVersion}`];
+        if (valueRecords) {
+          // Sin esto el modelo marca `value record` y Java 28 como errores de compilación
+          stack.push('JDK 28 con --enable-preview: `value record` (JEP 401, Project Valhalla) es sintaxis válida y es intencionado');
+        }
         const out = await runReview(this.cfg, this.fetchImpl, state.workspace, {
           projectName: input.config.project.artifactId,
-          stack: [`Java ${javaVersion}`, `Spring Boot ${input.config.project.springBootVersion}`],
+          stack,
         });
         steps.review.status = out.kind;
         if (out.kind === 'done') {
