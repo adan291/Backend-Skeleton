@@ -62,7 +62,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): FactoryConfig 
     checkerPollMs: int(env.CHECKER_POLL_MS, 2000),
     checkerTimeoutMs: int(env.CHECKER_TIMEOUT_MS, 10 * 60_000),
     generatorTimeoutMs: int(env.GENERATOR_TIMEOUT_MS, 60_000),
-    reviewerTimeoutMs: int(env.REVIEWER_TIMEOUT_MS, 5 * 60_000),
+    // Un proyecto se revisa en varios lotes de hasta 180 s cada uno (REVIEW_TIMEOUT_MS de DiscordIA)
+    reviewerTimeoutMs: int(env.REVIEWER_TIMEOUT_MS, 15 * 60_000),
     relationsTimeoutMs: int(env.RELATIONS_TIMEOUT_MS, 30_000),
     healthTimeoutMs: int(env.HEALTH_TIMEOUT_MS, 1500),
     workspaceTtlMs: int(env.WORKSPACE_TTL_MS, 24 * 3600_000),
