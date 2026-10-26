@@ -30,7 +30,7 @@ Cada servicio vive en su propio repositorio y se arranca por separado. Todos esc
 | Backend-Skeleton (Vite) | 3000 | `npm run dev` (o `dev:all`) |
 | BFF de la fábrica | 3100 | `npm run dev:server` (o `dev:all`) |
 | generator-api | 8080 | En `dynamic-backend-generator` (ver su README) |
-| API de relaciones (RelacionarClases) | 8090 | En `RelacionarClases` (ver su README) |
+| API de relaciones (RelacionarClases) | 8095 | En `RelacionarClases` (ver su README) |
 | Project Checker | 8765 | `ProjectChecker.bat` en su directorio |
 | API de DiscordIA | 3001 | `npm run start:api` en DiscordIA |
 
@@ -50,7 +50,7 @@ Se leen de `.env.local` o `.env` (ver `.env.example`; no subas claves a git).
 | `FACTORY_HOST` / `FACTORY_PORT` | `127.0.0.1` / `3100` | Dirección del BFF |
 | `FACTORY_WORKSPACE` | `../.factory-workspace` | Proyectos generados; se borran a las 24 h |
 | `GENERATOR_URL` | `http://127.0.0.1:8080` | generator-api |
-| `RELATIONS_URL` | `http://127.0.0.1:8090` | API de relaciones |
+| `RELATIONS_URL` | `http://127.0.0.1:8095` | API de relaciones |
 | `CHECKER_URL` | `http://127.0.0.1:8765` | Project Checker |
 | `CHECKER_HOME` | `D:\APPDirectives\uok-util` | Directorio de Project Checker; su `output_dir` (`./reportes`) es relativo a él |
 | `CHECKER_OUTPUT_DIR` | (vacío) | Sustituye al `output_dir` que devuelve Project Checker |

@@ -87,7 +87,7 @@ export function createApp(deps: AppDeps) {
       if (e instanceof UnreachableError) {
         throw new HttpError(503, e.timedOut
           ? 'El servicio de relaciones no respondió a tiempo'
-          : 'El servicio de relaciones (RelacionarClases, puerto 8090) no responde');
+          : 'El servicio de relaciones (RelacionarClases, puerto 8095) no responde');
       }
       throw e;
     }

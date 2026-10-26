@@ -51,7 +51,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): FactoryConfig 
     host: env.FACTORY_HOST?.trim() || '127.0.0.1',
     port: int(env.FACTORY_PORT, 3100),
     generatorUrl: url(env.GENERATOR_URL, 'http://127.0.0.1:8080'),
-    relationsUrl: url(env.RELATIONS_URL, 'http://127.0.0.1:8090'),
+    relationsUrl: url(env.RELATIONS_URL, 'http://127.0.0.1:8095'),
     checkerUrl: url(env.CHECKER_URL, 'http://127.0.0.1:8765'),
     reviewerUrl: url(env.REVIEWER_URL, 'http://127.0.0.1:3001'),
     reviewerApiKey: env.REVIEWER_API_KEY?.trim() || '',

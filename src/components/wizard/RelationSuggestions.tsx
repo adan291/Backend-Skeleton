@@ -50,7 +50,7 @@ export function RelationSuggestions({ config, updateConfig }: Props) {
       if (controller.signal.aborted) return;
       setSuggestions(null);
       if (e instanceof FactoryError && e.status === 503) {
-        setError('El servicio de relaciones no está disponible. Arranca la API de RelacionarClases (puerto 8090) y vuelve a intentarlo.');
+        setError('El servicio de relaciones no está disponible. Arranca la API de RelacionarClases (puerto 8095) y vuelve a intentarlo.');
       } else if (e instanceof FactoryError && e.status === 0) {
         setError(e.message);
       } else {
