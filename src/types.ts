@@ -8,6 +8,8 @@ export type ProjectConfig = {
     language: string;
     packaging: string;
     dependencies: string[];
+    /** Opcional (JSON antiguos). Por defecto '25'. Con dtoStyle VALUE_RECORD se usa '28'. */
+    javaVersion?: string;
   };
   architecture: {
     type: 'monolithic' | 'hexagonal' | 'clean' | 'mvc' | 'vertical-slice';
@@ -24,6 +26,8 @@ export type ProjectConfig = {
     tests: string;
     springAi: boolean;
     dockerCompose: boolean;
+    /** Opcional para que los JSON antiguos sigan siendo válidos. Por defecto 'CLASS'. */
+    dtoStyle?: DtoStyle;
   };
 };
 
@@ -53,11 +57,20 @@ export type Field = {
   customEnumValues?: string; // Comma-separated list of enum values
 };
 
+export type RelationType = 'OneToMany' | 'ManyToOne' | 'ManyToMany' | 'OneToOne';
+
 export type Relation = {
   id: string;
-  type: 'OneToMany' | 'ManyToOne' | 'ManyToMany' | 'OneToOne';
+  type: RelationType;
   targetEntity: string;
+  /** Nombre del atributo en la entidad origen. Si falta se deriva (camelCase, plural en colecciones). */
+  fieldName?: string;
+  /** Atributo de la entidad destino que posee la relación (lado inverso). */
+  mappedBy?: string;
+  bidirectional?: boolean;
 };
+
+export type DtoStyle = 'CLASS' | 'RECORD' | 'VALUE_RECORD';
 
 export const defaultProjectConfig: ProjectConfig = {
   project: {
@@ -69,6 +82,7 @@ export const defaultProjectConfig: ProjectConfig = {
     language: 'Java',
     packaging: 'Jar',
     dependencies: ['Spring Web', 'Spring Data JPA', 'Spring Security', 'PostgreSQL Driver', 'Lombok', 'MapStruct', 'Validation'],
+    javaVersion: '25',
   },
   architecture: {
     type: 'hexagonal',
@@ -118,5 +132,6 @@ export const defaultProjectConfig: ProjectConfig = {
     tests: 'unit',
     springAi: false,
     dockerCompose: true,
+    dtoStyle: 'CLASS',
   },
 };
