@@ -1,6 +1,6 @@
 # Backend-Skeleton
 
-Asistente web (React 19 + Vite 6 + Tailwind 4) para modelar un backend Spring Boot (proyecto, arquitectura, entidades y relaciones, opciones) y generarlo. Incluye el BFF de la fábrica (`server/`, Express + TypeScript), que orquesta el generador, la API de relaciones, Project Checker y la revisión con IA. Los contratos están en `../docs/FABRICA.md`.
+Asistente web (React 19 + Vite 6 + Tailwind 4) para modelar un backend Spring Boot (proyecto, arquitectura, entidades y relaciones, opciones) y generarlo. Incluye el BFF de la fábrica (`server/`, Express + TypeScript), que orquesta el generador, la API de relaciones, Project Checker y la revisión con IA. Los contratos están en `docs/FABRICA.md`.
 
 Hay dos formas de generar:
 
